@@ -1,135 +1,86 @@
-import hashlib
-from dominio.user import User
-from persistencia.userDAO import UserDAO
-from presentation.menu_user import run_user_menu
-from presentation.menu_package import run_package_menu
-from presentation.menu_reservation import run_reservation_menu, run_client_reservation_menu
-from presentation.menu_destination import run_destination_menu
-from presentation.menu_package_destination import run_package_destinations_menu
+from complementos.entrada_segura import leer_clave
+from complementos.plugins import pause_and_clean
 from init_db import initialize_database
-from complementos.plugins import clean_screen, pause_and_clean
+from persistencia.connection import sesion
+from presentation.common import cabecera, solicitar
+from presentation.menu_admin import menu_admin
+from presentation.menu_cliente import menu_cliente
+from servicios.autenticacion import autenticar, registrar_usuario
 
 
-def hash_password(plain_password: str) -> str:
-    return hashlib.sha256(plain_password.encode("utf-8")).hexdigest()
-
-
-def login_view(user_dao: UserDAO) -> User | None:
-    clean_screen()
-    print("===============================")
-    print("       INICIAR SESIÓN")
-    print("===============================")
-    email = input("Correo electrónico: ").strip().lower()
-    raw_password = input("Contraseña: ").strip()
-
-    if not email or not raw_password:
-        print("\nError: Debe ingresar correo y contraseña.")
-        pause_and_clean()
-        return None
-
-    try:
-        user = user_dao.get_user_by_email(email)
-        if not user:
-            print("\nCredenciales incorrectas.")
-            pause_and_clean()
-            return None
-
-        if user._password_hash != hash_password(raw_password):
-            print("\nCredenciales incorrectas.")
-            pause_and_clean()
-            return None
-
-        print(f"\n¡Bienvenido/a, {user._first_name} ({user._role})!")
-        pause_and_clean()
-        return user
-
-    except RuntimeError as e:
-        print(f"\nError del sistema: {e}")
-        pause_and_clean()
-        return None
-
-
-def authenticated_menu(current_user: User) -> None:
+def preparar_admin_inicial():
+    with sesion() as db:
+        users=db.value('SELECT COUNT(*) FROM users')
+    if users:
+        return
+    cabecera('CONFIGURACIÓN INICIAL')
+    print('Primera ejecución: registre la cuenta de administrador.')
+    first=solicitar('Nombre: ')
+    last=solicitar('Apellido: ')
+    email=solicitar('Correo: ')
     while True:
-        clean_screen()
-        print("===============================")
-        print("   SISTEMA AGENCIA DE VIAJES")
-        print(f"   Usuario: {current_user._first_name} | Rol: {current_user._role}")
-        print("===============================")
-
-        if current_user._role == "admin":
-            print("1. Gestionar usuarios")
-            print("2. Gestionar paquetes")
-            print("3. Gestionar reservas")
-            print("4. Gestionar destinos")
-            print("5. Gestionar destinos por paquete")
-            print("0. Cerrar sesión")
-
-            option = input("Seleccione una opción: ").strip()
-
-            if option == "1":
-                run_user_menu()
-            elif option == "2":
-                run_package_menu()
-            elif option == "3":
-                run_reservation_menu()
-            elif option == "4":
-                run_destination_menu()
-            elif option == "5":
-                run_package_destinations_menu()
-            elif option == "0":
-                clean_screen()
-                print("Sesión cerrada.")
-                pause_and_clean()
-                break
-            else:
-                print("\nOpción no válida. Intente nuevamente.")
-                pause_and_clean()
-        else:
-            print("1. Contratar o ver mis paquetes")
-            print("0. Cerrar sesión")
-
-            option = input("Seleccione una opción: ").strip()
-
-            if option == "1":
-                run_client_reservation_menu(current_user)
-            elif option == "0":
-                clean_screen()
-                print("Sesión cerrada.")
-                pause_and_clean()
-                break
-            else:
-                print("\nOpción no válida. Intente nuevamente.")
-                pause_and_clean()
-
-
-def main_menu() -> None:
-    initialize_database()
-    pause_and_clean()
-    user_dao = UserDAO()
-
-    while True:
-        clean_screen()
-        print("===============================")
-        print("   AGENCIA DE VIAJES RG.JC")
-        print("===============================")
-        print("1. Iniciar sesión")
-        print("0. Salir")
-
-        option = input("Seleccione una opción: ").strip()
-
-        if option == "1":
-            logged_user = login_view(user_dao)
-            if logged_user:
-                authenticated_menu(logged_user)
-        elif option == "0":
-            clean_screen()
-            print("Hasta pronto.")
+        pwd=leer_clave('Contraseña (mínimo 8 caracteres): ')
+        confirm=leer_clave('Repetir contraseña: ')
+        if pwd==confirm:
             break
-        else:
-            print("\nOpción no válida. Intente nuevamente.")
+        print('Las contraseñas no coinciden.')
+    registrar_usuario(first,last,email,pwd,role='admin')
+    print('Administrador inicial creado sin contraseña predeterminada.')
+    pause_and_clean()
+
+
+def registro_cliente():
+    cabecera('CREAR CUENTA DE CLIENTE')
+    first=solicitar('Nombre: ')
+    last=solicitar('Apellido: ')
+    email=solicitar('Correo: ')
+    pwd=leer_clave('Contraseña: ')
+    confirm=leer_clave('Confirmación: ')
+    if pwd!=confirm:
+        raise ValueError('Las contraseñas no coinciden.')
+    user_id=registrar_usuario(first,last,email,pwd,role='customer')
+    print(f'Cliente #{user_id} registrado correctamente.')
+
+
+def iniciar_sesion():
+    cabecera('INICIAR SESIÓN')
+    email=solicitar('Correo electrónico: ')
+    password=leer_clave('Contraseña: ')
+    user=autenticar(email,password)
+    if user is None:
+        print('Credenciales incorrectas.')
+        pause_and_clean()
+        return
+    if user['role']=='admin':
+        menu_admin(user)
+    else:
+        menu_cliente(user)
+
+
+def main():
+    initialize_database()
+    preparar_admin_inicial()
+    while True:
+        cabecera('INICIO')
+        print('1. Iniciar sesión')
+        print('2. Registrarse como cliente')
+        print('0. Salir')
+        option=input('Seleccione opción: ').strip()
+        if option=='0':
+            print('Hasta pronto.')
+            return
+        try:
+            if option=='1':
+                iniciar_sesion()
+            elif option=='2':
+                registro_cliente()
+                pause_and_clean()
+            else:
+                print('Opción no válida.')
+        except (ValueError,PermissionError,RuntimeError) as error:
+            print(f'Operación no realizada: {error}')
             pause_and_clean()
 
 
-if __name__ == "__main__":
-    main_menu()
+if __name__=='__main__':
+    main()

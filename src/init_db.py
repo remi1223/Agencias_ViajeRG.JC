@@ -1,197 +1,177 @@
-import hashlib
-import os
-from persistencia.connection import abrir_conexion
+from persistencia.connection import obtener_motor, sesion
 
 
-def _hash_password(plain_password: str) -> str:
-    return hashlib.sha256(plain_password.encode("utf-8")).hexdigest()
-
-
-def initialize_database() -> None:
-    db_engine = os.getenv("DB_ENGINE", "sqlite").strip().lower()
-    is_mysql = db_engine == "mysql"
-
-    pk_auto = "INT AUTO_INCREMENT PRIMARY KEY" if is_mysql else "INTEGER PRIMARY KEY AUTOINCREMENT"
-    insert_ignore = "INSERT IGNORE INTO" if is_mysql else "INSERT OR IGNORE INTO"
-    placeholder = "%s" if is_mysql else "?"
-
-    tables_sql = [
-        f"""
-        CREATE TABLE IF NOT EXISTS users (
-            user_id {pk_auto},
+def _schema(pk):
+    return [
+        f'''CREATE TABLE IF NOT EXISTS users (
+            user_id {pk},
             first_name VARCHAR(80) NOT NULL,
             last_name VARCHAR(80) NOT NULL,
             email VARCHAR(150) NOT NULL UNIQUE,
             password_hash VARCHAR(255) NOT NULL,
-            role VARCHAR(20) NOT NULL
-        );
-        """,
-        f"""
-        CREATE TABLE IF NOT EXISTS countries (
-            country_id {pk_auto},
+            role VARCHAR(20) NOT NULL,
+            CHECK (role IN ('admin', 'customer'))
+        )''',
+        f'''CREATE TABLE IF NOT EXISTS countries (
+            country_id {pk},
             name VARCHAR(100) NOT NULL UNIQUE
-        );
-        """,
-        f"""
-        CREATE TABLE IF NOT EXISTS destinations (
-            destination_id {pk_auto},
+        )''',
+        f'''CREATE TABLE IF NOT EXISTS destinations (
+            destination_id {pk},
             name VARCHAR(120) NOT NULL,
-            country_id INT NOT NULL,
-            description VARCHAR(1000) NULL,
-            base_cost DECIMAL(12, 2) NOT NULL,
-            status BOOLEAN NOT NULL DEFAULT 1,
+            country_id INTEGER NOT NULL,
+            description VARCHAR(1000),
+            base_cost DECIMAL(12,2) NOT NULL,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            UNIQUE (country_id, name),
+            CHECK (base_cost >= 0),
+            CHECK (is_active IN (0,1)),
             FOREIGN KEY (country_id) REFERENCES countries(country_id)
-        );
-        """,
-        f"""
-        CREATE TABLE IF NOT EXISTS packages (
-            package_id {pk_auto},
+        )''',
+        f'''CREATE TABLE IF NOT EXISTS transport_type (
+            transport_type_id {pk},
+            name VARCHAR(50) NOT NULL UNIQUE,
+            description VARCHAR(250)
+        )''',
+        f'''CREATE TABLE IF NOT EXISTS trip_status (
+            trip_status_id {pk},
+            name VARCHAR(50) NOT NULL UNIQUE,
+            description VARCHAR(250)
+        )''',
+        f'''CREATE TABLE IF NOT EXISTS packages (
+            package_id {pk},
             name VARCHAR(150) NOT NULL,
+            base_price DECIMAL(12,2) NOT NULL,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            CHECK (base_price >= 0),
+            CHECK (is_active IN (0,1))
+        )''',
+        '''CREATE TABLE IF NOT EXISTS package_destinations (
+            package_id INTEGER NOT NULL,
+            destination_id INTEGER NOT NULL,
+            transport_type_id INTEGER NOT NULL,
+            visit_order INTEGER NOT NULL,
+            PRIMARY KEY (package_id,destination_id),
+            UNIQUE (package_id,visit_order),
+            CHECK (visit_order > 0),
+            FOREIGN KEY (package_id) REFERENCES packages(package_id),
+            FOREIGN KEY (destination_id) REFERENCES destinations(destination_id),
+            FOREIGN KEY (transport_type_id) REFERENCES transport_type(transport_type_id)
+        )''',
+        f'''CREATE TABLE IF NOT EXISTS package_departures (
+            departure_id {pk},
+            package_id INTEGER NOT NULL,
+            trip_status_id INTEGER NOT NULL,
             start_date DATE NOT NULL,
             end_date DATE NOT NULL,
-            total_price DECIMAL(12, 2) NOT NULL,
-            available_slots INT NOT NULL,
-            status BOOLEAN NOT NULL DEFAULT 1
-        );
-        """,
-        """
-        CREATE TABLE IF NOT EXISTS package_destinations (
-            package_id INT NOT NULL,
-            destination_id INT NOT NULL,
-            PRIMARY KEY (package_id, destination_id),
-            FOREIGN KEY (package_id) REFERENCES packages(package_id) ON DELETE CASCADE,
-            FOREIGN KEY (destination_id) REFERENCES destinations(destination_id) ON DELETE CASCADE
-        );
-        """,
-        f"""
-        CREATE TABLE IF NOT EXISTS reservations (
-            reservation_id {pk_auto},
-            user_id INT NOT NULL,
-            package_id INT NOT NULL,
+            available_slots INTEGER NOT NULL,
+            price DECIMAL(12,2) NOT NULL,
+            CHECK (available_slots >= 0),
+            CHECK (price >= 0),
+            CHECK (end_date >= start_date),
+            FOREIGN KEY (package_id) REFERENCES packages(package_id),
+            FOREIGN KEY (trip_status_id) REFERENCES trip_status(trip_status_id)
+        )''',
+        f'''CREATE TABLE IF NOT EXISTS reservations (
+            reservation_id {pk},
+            user_id INTEGER NOT NULL,
+            departure_id INTEGER NOT NULL,
             reservation_date DATE NOT NULL,
-            number_of_people INT NOT NULL,
-            total_amount DECIMAL(12, 2) NOT NULL,
-            status BOOLEAN NOT NULL DEFAULT 1,
+            number_of_people INTEGER NOT NULL,
+            total_amount DECIMAL(12,2) NOT NULL,
+            status VARCHAR(20) NOT NULL,
+            CHECK (number_of_people > 0),
+            CHECK (total_amount >= 0),
+            CHECK (status IN ('confirmed','cancelled')),
             FOREIGN KEY (user_id) REFERENCES users(user_id),
-            FOREIGN KEY (package_id) REFERENCES packages(package_id)
-        );
-        """,
-        f"""
-        CREATE TABLE IF NOT EXISTS trip_status (
-            trip_status_id {pk_auto},
-            name VARCHAR(50) NOT NULL UNIQUE,
-            description VARCHAR(255) NULL
-        );
-        """,
-        f"""
-        CREATE TABLE IF NOT EXISTS transport_type (
-            transport_type_id {pk_auto},
-            name VARCHAR(50) NOT NULL UNIQUE,
-            description VARCHAR(255) NULL
-        );
-        """,
+            FOREIGN KEY (departure_id) REFERENCES package_departures(departure_id)
+        )''',
+        f'''CREATE TABLE IF NOT EXISTS reservation_passengers (
+            reservation_passenger_id {pk},
+            reservation_id INTEGER NOT NULL,
+            first_name VARCHAR(80) NOT NULL,
+            last_name VARCHAR(80) NOT NULL,
+            document_number VARCHAR(30) NOT NULL,
+            UNIQUE (reservation_id,document_number),
+            FOREIGN KEY (reservation_id) REFERENCES reservations(reservation_id)
+        )''',
+        f'''CREATE TABLE IF NOT EXISTS reservation_itinerary (
+            itinerary_id {pk},
+            reservation_id INTEGER NOT NULL,
+            visit_order INTEGER NOT NULL,
+            destination_name VARCHAR(120) NOT NULL,
+            transport_name VARCHAR(50) NOT NULL,
+            agreed_cost DECIMAL(12,2) NOT NULL,
+            UNIQUE (reservation_id,visit_order),
+            CHECK (visit_order > 0),
+            CHECK (agreed_cost >= 0),
+            FOREIGN KEY (reservation_id) REFERENCES reservations(reservation_id)
+        )''',
+        f'''CREATE TABLE IF NOT EXISTS passenger_progress (
+            progress_id {pk},
+            reservation_passenger_id INTEGER NOT NULL,
+            itinerary_id INTEGER NOT NULL,
+            trip_status_id INTEGER NOT NULL,
+            started_at DATE,
+            completed_at DATE,
+            responsible_user_id INTEGER,
+            UNIQUE (reservation_passenger_id,itinerary_id),
+            FOREIGN KEY (reservation_passenger_id) REFERENCES reservation_passengers(reservation_passenger_id),
+            FOREIGN KEY (itinerary_id) REFERENCES reservation_itinerary(itinerary_id),
+            FOREIGN KEY (trip_status_id) REFERENCES trip_status(trip_status_id),
+            FOREIGN KEY (responsible_user_id) REFERENCES users(user_id)
+        )''',
     ]
 
-    conn = None
-    cursor = None
-    try:
-        conn = abrir_conexion()
-        cursor = conn.cursor()
 
-        if not is_mysql:
-            cursor.execute("PRAGMA foreign_keys = ON;")
+def _verify_old_schema(db):
+    if obtener_motor() == 'sqlite':
+        has_packages = db.one("SELECT name FROM sqlite_master WHERE type='table' AND name='packages'")
+        if has_packages:
+            cols = {item['name'] for item in db.all('PRAGMA table_info(packages)')}
+            if 'start_date' in cols or 'base_price' not in cols:
+                raise RuntimeError('Se detectó una BD de la versión anterior. Respalde el archivo y configure una BD nueva en .env; no se eliminaron datos.')
+    else:
+        try:
+            db.one('SELECT base_price FROM packages LIMIT 1')
+        except Exception as error:
+            try:
+                db.one('SELECT package_id FROM packages LIMIT 1')
+            except Exception:
+                return
+            raise RuntimeError('Se detectó una tabla packages incompatible. Realice un respaldo y configure una BD nueva.') from error
 
-        for ddl in tables_sql:
-            cursor.execute(ddl)
 
-        # 1. Usuarios iniciales (Admin y Cliente)
-        initial_users = [
-            (1, "Admin", "Sistema", "admin@viajes.cl", _hash_password("admin123"), "admin"),
-            (2, "Cliente", "Aventura", "user@viajes.cl", _hash_password("user123"), "user"),
-        ]
-        cursor.executemany(
-            f"""
-            {insert_ignore} users (user_id, first_name, last_name, email, password_hash, role)
-            VALUES ({placeholder}, {placeholder}, {placeholder}, {placeholder}, {placeholder}, {placeholder})
-            """,
-            initial_users,
+def initialize_database():
+    motor = obtener_motor()
+    pk = 'INTEGER PRIMARY KEY AUTOINCREMENT' if motor == 'sqlite' else 'INTEGER NOT NULL AUTO_INCREMENT PRIMARY KEY'
+    with sesion(escritura=True) as db:
+        _verify_old_schema(db)
+        for ddl in _schema(pk):
+            db.execute(ddl)
+        for name in ('Chile', 'Perú', 'Brasil', 'Argentina', 'España'):
+            if not db.one('SELECT 1 AS found FROM countries WHERE name=?', (name,)):
+                db.execute('INSERT INTO countries (name) VALUES (?)', (name,))
+        statuses = (
+            ('Planned', 'Viaje o etapa por iniciar'),
+            ('In Progress', 'Viaje o etapa en desarrollo'),
+            ('Completed', 'Viaje o etapa terminada'),
+            ('Cancelled', 'Viaje o etapa cancelada'),
         )
-
-        # 2. Países iniciales (para paquetes nacionales e internacionales)
-        initial_countries = [
-            (1, "Chile"),
-            (2, "Perú"),
-            (3, "Brasil"),
-            (4, "Argentina"),
-            (5, "España"),
-        ]
-        cursor.executemany(
-            f"""
-            {insert_ignore} countries (country_id, name)
-            VALUES ({placeholder}, {placeholder})
-            """,
-            initial_countries,
+        transports = (
+            ('Plane', 'Transporte aéreo'),
+            ('Bus', 'Transporte terrestre interurbano'),
+            ('Train', 'Transporte ferroviario'),
+            ('Car', 'Transporte particular'),
+            ('Boat', 'Transporte marítimo o lacustre'),
+            ('Private Transfer', 'Traslado privado'),
         )
-
-        # 3. Destinos iniciales vinculados a sus países
-        initial_destinations = [
-            (1, "San Pedro de Atacama", 1, "Desierto, géiseres del Tatio y Valle de la Luna", 180000.0, True),
-            (2, "Torres del Paine", 1, "Trekking en la Patagonia chilena y glaciares", 250000.0, True),
-            (3, "Cusco y Machu Picchu", 2, "Ciudadela inca y Valle Sagrado", 320000.0, True),
-            (4, "Río de Janeiro", 3, "Playas de Copacabana y Cristo Redentor", 290000.0, True),
-            (5, "Buenos Aires", 4, "Ruta gastronómica, tango y recorrido histórico", 210000.0, True),
-        ]
-        cursor.executemany(
-            f"""
-            {insert_ignore} destinations (destination_id, name, country_id, description, base_cost, status)
-            VALUES ({placeholder}, {placeholder}, {placeholder}, {placeholder}, {placeholder}, {placeholder})
-            """,
-            initial_destinations,
-        )
-
-        # 4. Estados de viaje iniciales
-        initial_trip_statuses = [
-            (1, "Programado", "Viaje confirmado y próximo a iniciar"),
-            (2, "En curso", "El viaje se encuentra actualmente en desarrollo"),
-            (3, "Finalizado", "Itinerario completado sin novedades"),
-            (4, "Cancelado", "Viaje suspendido"),
-        ]
-        cursor.executemany(
-            f"""
-            {insert_ignore} trip_status (trip_status_id, name, description)
-            VALUES ({placeholder}, {placeholder}, {placeholder})
-            """,
-            initial_trip_statuses,
-        )
-
-        # 5. Tipos de transporte iniciales
-        initial_transports = [
-            (1, "Avión", "Vuelo comercial nacional o internacional"),
-            (2, "Bus Ejecutivo", "Transporte terrestre interurbano"),
-            (3, "Transfer Privado", "Traslado aeropuerto - hotel - excursiones"),
-            (4, "Crucero / Catamarán", "Navegación marítima o lacustre"),
-        ]
-        cursor.executemany(
-            f"""
-            {insert_ignore} transport_type (transport_type_id, name, description)
-            VALUES ({placeholder}, {placeholder}, {placeholder})
-            """,
-            initial_transports,
-        )
-
-        conn.commit()
-        print("Base de datos verificada e inicializada correctamente.")
-
-    except Exception as e:
-        if conn:
-            conn.rollback()
-        print(f"Error al inicializar la base de datos: {e}")
-    finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        for table, entries in [('trip_status', statuses), ('transport_type', transports)]:
+            for name, description in entries:
+                if not db.one(f'SELECT 1 AS found FROM {table} WHERE name=?', (name,)):
+                    db.execute(f'INSERT INTO {table} (name,description) VALUES (?,?)', (name,description))
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     initialize_database()
+    print('Base de datos inicializada correctamente.')

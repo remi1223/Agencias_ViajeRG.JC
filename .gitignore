@@ -51,3 +51,5 @@ Desktop.ini
 build/
 dist/
 *.egg-info/
+viajes_aventura.db
+viajes_aventura_v2.db
