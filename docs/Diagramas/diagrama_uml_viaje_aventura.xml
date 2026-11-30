@@ -1,0 +1,254 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="uml_viaje_aventura_bn" name="Diagrama UML de Clases">
+    <mxGraphModel dx="2800" dy="2000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3200" pageHeight="2200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ==================== 1. REFERENCE DATA ==================== -->
+        
+        <!-- USER -->
+        <mxCell id="cls_user" value="User" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=none;strokeColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="80" y="80" width="380" height="270" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_user_attrs" value="- _user_id: int | None&#xa;- _first_name: str&#xa;- _last_name: str&#xa;- _email: str&#xa;- _password_hash: str&#xa;- _role: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_user">
+          <mxGeometry y="30" width="380" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_user_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastworld;strokeColor=#000000;" vertex="1" parent="cls_user">
+          <mxGeometry y="140" width="380" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_user_methods" value="+ __init__(first_name, last_name, email, password_hash, role, user_id)&#xa;+ show_data(): str&#xa;+ full_name(): str&#xa;+ verify_password(plain_password: str): bool&#xa;+ has_role(role_name: str): bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_user">
+          <mxGeometry y="148" width="380" height="122" as="geometry" />
+        </mxCell>
+
+        <!-- COUNTRY -->
+        <mxCell id="cls_country" value="Country" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=none;strokeColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="2560" y="1380" width="340" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_country_attrs" value="- _country_id: int | None&#xa;- _name: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_country">
+          <mxGeometry y="30" width="340" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_country_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastworld;strokeColor=#000000;" vertex="1" parent="cls_country">
+          <mxGeometry y="80" width="340" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_country_methods" value="+ __init__(name: str, country_id: int | None)&#xa;+ show_data(): str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_country">
+          <mxGeometry y="88" width="340" height="62" as="geometry" />
+        </mxCell>
+
+        <!-- DESTINATION -->
+        <mxCell id="cls_destination" value="Destination" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=none;strokeColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="2530" y="960" width="400" height="270" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_destination_attrs" value="- _destination_id: int | None&#xa;- _name: str&#xa;- _country_id: int&#xa;- _description: str | None&#xa;- _base_cost: float&#xa;- _status: bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_destination">
+          <mxGeometry y="30" width="400" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_destination_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastworld;strokeColor=#000000;" vertex="1" parent="cls_destination">
+          <mxGeometry y="140" width="400" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_destination_methods" value="+ __init__(name, country_id, base_cost, status, description, destination_id)&#xa;+ show_data(): str&#xa;+ retire(): None&#xa;+ is_available(): bool&#xa;+ update_base_cost(new_cost: float): None" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_destination">
+          <mxGeometry y="148" width="400" height="122" as="geometry" />
+        </mxCell>
+
+        <!-- TRANSPORT_TYPE -->
+        <mxCell id="cls_transport" value="TransportType" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=none;strokeColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="2560" y="540" width="340" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_transport_attrs" value="- _transport_type_id: int | None&#xa;- _name: str&#xa;- _description: str | None" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_transport">
+          <mxGeometry y="30" width="340" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_transport_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastworld;strokeColor=#000000;" vertex="1" parent="cls_transport">
+          <mxGeometry y="95" width="340" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_transport_methods" value="+ __init__(name, description, transport_type_id)&#xa;+ show_data(): str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_transport">
+          <mxGeometry y="103" width="340" height="62" as="geometry" />
+        </mxCell>
+
+        <!-- TRIP_STATUS -->
+        <mxCell id="cls_trip_status" value="TripStatus" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=none;strokeColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="2000" y="1380" width="340" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_trip_status_attrs" value="- _trip_status_id: int | None&#xa;- _name: str&#xa;- _description: str | None" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_trip_status">
+          <mxGeometry y="30" width="340" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_trip_status_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastworld;strokeColor=#000000;" vertex="1" parent="cls_trip_status">
+          <mxGeometry y="95" width="340" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_trip_status_methods" value="+ __init__(name, description, trip_status_id)&#xa;+ show_data(): str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_trip_status">
+          <mxGeometry y="103" width="340" height="62" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 2. PACKAGES AND DEPARTURES ==================== -->
+
+        <!-- PACKAGE -->
+        <mxCell id="cls_package" value="Package" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=none;strokeColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1340" y="80" width="420" height="290" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_package_attrs" value="- _package_id: int | None&#xa;- _name: str&#xa;- _description: str | None&#xa;- _base_price: float&#xa;- _status: bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_package">
+          <mxGeometry y="30" width="420" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_package_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastworld;strokeColor=#000000;" vertex="1" parent="cls_package">
+          <mxGeometry y="125" width="420" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_package_methods" value="+ __init__(name, base_price, status, description, package_id)&#xa;+ show_data(): str&#xa;+ validate_itinerary(): bool&#xa;+ calculate_duration_days(): int&#xa;+ add_destination(dest: Destination, order: int): None&#xa;+ calculate_base_price(): float" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_package">
+          <mxGeometry y="133" width="420" height="157" as="geometry" />
+        </mxCell>
+
+        <!-- PACKAGE_DESTINATION -->
+        <mxCell id="cls_pkg_dest" value="PackageDestination" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=none;strokeColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1960" y="520" width="420" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_pkg_dest_attrs" value="- _package_destination_id: int | None&#xa;- _package_id: int&#xa;- _destination_id: int&#xa;- _transport_type_id: int&#xa;- _visit_order: int&#xa;- _days_stay: int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_pkg_dest">
+          <mxGeometry y="30" width="420" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_pkg_dest_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastworld;strokeColor=#000000;" vertex="1" parent="cls_pkg_dest">
+          <mxGeometry y="140" width="420" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_pkg_dest_methods" value="+ __init__(package_id, destination_id, transport_type_id, visit_order, days_stay, id)&#xa;+ show_data(): str&#xa;+ get_segment_duration(): int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_pkg_dest">
+          <mxGeometry y="148" width="420" height="92" as="geometry" />
+        </mxCell>
+
+        <!-- PACKAGE_DEPARTURE -->
+        <mxCell id="cls_pkg_dep" value="PackageDeparture" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=none;strokeColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1340" y="510" width="430" height="310" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_pkg_dep_attrs" value="- _departure_id: int | None&#xa;- _package_id: int&#xa;- _start_date: date&#xa;- _end_date: date&#xa;- _price_per_person: float&#xa;- _available_slots: int&#xa;- _status: bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_pkg_dep">
+          <mxGeometry y="30" width="430" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_pkg_dep_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastworld;strokeColor=#000000;" vertex="1" parent="cls_pkg_dep">
+          <mxGeometry y="155" width="430" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_pkg_dep_methods" value="+ __init__(package_id, start_date, end_date, price, slots, status, id)&#xa;+ show_data(): str&#xa;+ has_availability(people: int): bool&#xa;+ update_slots(people: int): None&#xa;+ release_slots(people: int): None&#xa;+ is_open_for_booking(current_date: date): bool&#xa;+ calculate_total_price(people: int): float" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_pkg_dep">
+          <mxGeometry y="163" width="430" height="147" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 3. RESERVATIONS ==================== -->
+
+        <!-- RESERVATION -->
+        <mxCell id="cls_reservation" value="Reservation" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=none;strokeColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="720" y="510" width="430" height="295" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_reservation_attrs" value="- _reservation_id: int | None&#xa;- _user_id: int&#xa;- _departure_id: int&#xa;- _reservation_date: date&#xa;- _number_of_people: int&#xa;- _total_amount: float&#xa;- _status: str" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_reservation">
+          <mxGeometry y="30" width="430" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_reservation_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastworld;strokeColor=#000000;" vertex="1" parent="cls_reservation">
+          <mxGeometry y="155" width="430" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_reservation_methods" value="+ __init__(user_id, departure_id, res_date, people, total, status, id)&#xa;+ show_data(): str&#xa;+ confirm(): None&#xa;+ cancel(reason: str): None&#xa;+ calculate_total_amount(): float&#xa;+ can_be_modified(current_date: date): bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_reservation">
+          <mxGeometry y="163" width="430" height="132" as="geometry" />
+        </mxCell>
+
+        <!-- RESERVATION_ITINERARY -->
+        <mxCell id="cls_res_itin" value="ReservationItinerary" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=none;strokeColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1340" y="960" width="430" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_res_itin_attrs" value="- _itinerary_id: int | None&#xa;- _reservation_id: int&#xa;- _package_destination_id: int&#xa;- _scheduled_start: date&#xa;- _scheduled_end: date" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_res_itin">
+          <mxGeometry y="30" width="430" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_res_itin_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastworld;strokeColor=#000000;" vertex="1" parent="cls_res_itin">
+          <mxGeometry y="125" width="430" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_res_itin_methods" value="+ __init__(reservation_id, pkg_dest_id, start_date, end_date, id)&#xa;+ show_data(): str&#xa;+ reschedule_segment(new_date: date): None" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_res_itin">
+          <mxGeometry y="133" width="430" height="97" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 4. PASSENGERS AND TRACKING ==================== -->
+
+        <!-- RESERVATION_PASSENGER -->
+        <mxCell id="cls_res_pass" value="ReservationPassenger" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=none;strokeColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="720" y="960" width="430" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_res_pass_attrs" value="- _passenger_id: int | None&#xa;- _reservation_id: int&#xa;- _full_name: str&#xa;- _document_id: str&#xa;- _birth_date: date" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_res_pass">
+          <mxGeometry y="30" width="430" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_res_pass_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastworld;strokeColor=#000000;" vertex="1" parent="cls_res_pass">
+          <mxGeometry y="125" width="430" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_res_pass_methods" value="+ __init__(reservation_id, full_name, document_id, birth_date, id)&#xa;+ show_data(): str&#xa;+ is_minor(): bool&#xa;+ has_valid_documentation(): bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_res_pass">
+          <mxGeometry y="133" width="430" height="127" as="geometry" />
+        </mxCell>
+
+        <!-- PASSENGER_PROGRESS -->
+        <mxCell id="cls_pass_prog" value="PassengerProgress" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=none;strokeColor=#000000;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1340" y="1340" width="440" height="285" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_pass_prog_attrs" value="- _progress_id: int | None&#xa;- _passenger_id: int&#xa;- _itinerary_id: int&#xa;- _trip_status_id: int&#xa;- _started_at: datetime | None&#xa;- _completed_at: datetime | None&#xa;- _notes: str | None" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_pass_prog">
+          <mxGeometry y="30" width="440" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_pass_prog_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastworld;strokeColor=#000000;" vertex="1" parent="cls_pass_prog">
+          <mxGeometry y="155" width="440" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_pass_prog_methods" value="+ __init__(passenger_id, itinerary_id, trip_status_id, id)&#xa;+ show_data(): str&#xa;+ mark_started(): None&#xa;+ mark_completed(): None&#xa;+ record_incident(note: str): None&#xa;+ get_elapsed_time(): timedelta" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastworld;fontSize=12;" vertex="1" parent="cls_pass_prog">
+          <mxGeometry y="163" width="440" height="122" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== RELACIONES UML ==================== -->
+
+        <!-- User (1) -> Reservation (0..*) -->
+        <mxCell id="rel_user_res" value="realiza (1 : 0..*)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;strokeColor=#000000;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="cls_user" target="cls_reservation">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- PackageDeparture (1) -> Reservation (0..*) -->
+        <mxCell id="rel_dep_res" value="reservado en (1 : 0..*)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;strokeColor=#000000;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="cls_pkg_dep" target="cls_reservation">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Package (1) -> PackageDeparture (1..*) -->
+        <mxCell id="rel_pkg_dep" value="programa (1 : 1..*)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=diamond;endFill=1;strokeColor=#000000;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="cls_package" target="cls_pkg_dep">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Package (1) -> PackageDestination (1..*) -->
+        <mxCell id="rel_pkg_dest" value="compuesto por (1 : 1..*)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=diamond;endFill=1;strokeColor=#000000;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" edge="1" parent="1" source="cls_package" target="cls_pkg_dest">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Destination (1) -> PackageDestination (*) -->
+        <mxCell id="rel_dest_pkgdest" value="incluido en (1 : *)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;strokeColor=#000000;exitX=0;exitY=0.25;entryX=0.5;entryY=1;" edge="1" parent="1" source="cls_destination" target="cls_pkg_dest">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- TransportType (1) -> PackageDestination (*) -->
+        <mxCell id="rel_trans_pkgdest" value="usa (1 : *)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;strokeColor=#000000;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="cls_transport" target="cls_pkg_dest">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Country (1) -> Destination (*) -->
+        <mxCell id="rel_country_dest" value="ubica (1 : *)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;strokeColor=#000000;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="cls_country" target="cls_destination">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Reservation (1) -> ReservationPassenger (1..*) -->
+        <mxCell id="rel_res_pass" value="registra (1 : 1..*)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=diamond;endFill=1;strokeColor=#000000;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="cls_reservation" target="cls_res_pass">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Reservation (1) -> ReservationItinerary (1..*) -->
+        <mxCell id="rel_res_itin" value="genera (1 : 1..*)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=diamond;endFill=1;strokeColor=#000000;exitX=0.75;exitY=1;entryX=0;entryY=0.25;" edge="1" parent="1" source="cls_reservation" target="cls_res_itin">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- PackageDestination (1) -> ReservationItinerary (*) -->
+        <mxCell id="rel_pkgdest_itin" value="instancia (1 : *)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;strokeColor=#000000;exitX=0.25;exitY=1;entryX=0.75;entryY=0;" edge="1" parent="1" source="cls_pkg_dest" target="cls_res_itin">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ReservationPassenger (1) -> PassengerProgress (1..*) -->
+        <mxCell id="rel_pass_prog" value="seguimiento (1 : 1..*)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;strokeColor=#000000;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="cls_res_pass" target="cls_pass_prog">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ReservationItinerary (1) -> PassengerProgress (1..*) -->
+        <mxCell id="rel_itin_prog" value="monitorea (1 : 1..*)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;strokeColor=#000000;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="cls_res_itin" target="cls_pass_prog">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- TripStatus (1) -> PassengerProgress (*) -->
+        <mxCell id="rel_status_prog" value="estado actual (1 : *)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;strokeColor=#000000;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="cls_trip_status" target="cls_pass_prog">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
