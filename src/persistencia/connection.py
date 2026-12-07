@@ -9,12 +9,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(PROJECT_ROOT / '.env')
 
 
-def obtener_motor():
+def get_engine():
     return os.getenv('DB_ENGINE', 'sqlite').strip().lower()
 
 
-def abrir_conexion():
-    motor = obtener_motor()
+def open_connection():
+    motor = get_engine()
     if motor == 'sqlite':
         name = Path(os.getenv('DB_NAME', 'viajes_aventura.db'))
         if not name.is_absolute():
@@ -42,7 +42,7 @@ def abrir_conexion():
 class DatabaseSession:
     def __init__(self, connection):
         self.connection = connection
-        self.marker = '?' if obtener_motor() == 'sqlite' else '%s'
+        self.marker = '?' if get_engine() == 'sqlite' else '%s'
 
     def _statement(self, sql):
         return sql.replace('?', self.marker)
@@ -78,14 +78,14 @@ class DatabaseSession:
 
 
 @contextmanager
-def sesion(escritura=False):
-    connection = abrir_conexion()
+def session(write=False):
+    connection = open_connection()
     try:
-        if escritura and obtener_motor() == 'sqlite':
+        if write and get_engine() == 'sqlite':
             connection.execute('BEGIN IMMEDIATE')
         db = DatabaseSession(connection)
         yield db
-        if escritura:
+        if write:
             connection.commit()
     except Exception:
         connection.rollback()

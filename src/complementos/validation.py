@@ -1,314 +1,288 @@
-from datetime import date
-from decimal import Decimal, InvalidOperation
 import re
-from complementos.entrada_segura import leer_con_asteriscos
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
+from getpass import getpass
 
 
-_SIMBOLOS_PERSONA = " -'.’"
-_SIMBOLOS_DESCRIPCION = " .,;:!?¿¡()/-+%&'\"°º#_"
-_SIMBOLOS_DIRECCION = " .,/#°º-()'’"
-_CORREO = re.compile(
-    r"^[A-Za-z0-9_+%-]+(?:\.[A-Za-z0-9_+%-]+)*@"
-    r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+"
-    r"[A-Za-z]{2,63}$"
-)
-_TELEFONO = re.compile(r"\+?[0-9 ()-]+\Z")
+MAX_IDENTIFIER = 2147483647
+MAX_AMOUNT = Decimal('9999999999.99')
+MAX_PASSENGERS = 20
+MAX_STOPS = 20
+MAX_SLOTS = 1000
+MAX_FUTURE_YEARS = 5
+MAX_TRIP_DAYS = 180
+MAX_COUNTRY_LENGTH = 60
+MAX_DESTINATION_LENGTH = 80
+MAX_PACKAGE_LENGTH = 100
+MAX_DESCRIPTION_LENGTH = 400
+EMAIL_PATTERN = re.compile(r'^[A-Za-z0-9_%+\-]+(?:\.[A-Za-z0-9_%+\-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$')
+DATE_PATTERN = re.compile(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+AMOUNT_PATTERN = re.compile(r'^[0-9]{1,10}(?:[.,][0-9]{1,2})?$')
+DOCUMENT_PATTERN = re.compile(r'^[A-Za-z0-9][A-Za-z0-9.\-]{3,29}$')
 
 
-def validar_texto(valor, *, tipo="descripcion", campo="El campo", maximo=100):
-    if not isinstance(valor, str):
-        raise ValueError(f"{campo} debe ser texto.")
-    valor = valor.strip()
-    if not valor:
-        raise ValueError(f"{campo} es obligatorio.")
-    if len(valor) > maximo:
-        raise ValueError(f"{campo} no puede superar {maximo} caracteres.")
-
-    simbolos = {
-        "persona": _SIMBOLOS_PERSONA,
-        "departamento": " ",
-        "proyecto": " ",
-        "descripcion": _SIMBOLOS_DESCRIPCION,
-        "direccion": _SIMBOLOS_DIRECCION,
-    }
-    if tipo not in simbolos:
-        raise ValueError("Tipo de texto no reconocido.")
-    permitidos = simbolos[tipo]
-    if tipo in ("persona", "departamento", "proyecto"):
-        if not any(c.isalpha() for c in valor):
-            raise ValueError(f"{campo} debe contener al menos una letra.")
-    else:
-        if not any(c.isalnum() for c in valor):
-            raise ValueError(f"{campo} debe contener letras o números.")
-
-    for caracter in valor:
-        es_letra = caracter.isalpha()
-        es_numero = caracter.isdecimal()
-        if tipo == "persona":
-            valido = es_letra or caracter in permitidos
-        else:
-            valido = es_letra or es_numero or caracter in permitidos
-        if not valido:
-            raise ValueError(f"{campo} contiene símbolos no permitidos.")
-    return valor
-
-
-def validar_correo(correo):
-    if not isinstance(correo, str):
-        raise ValueError("El correo debe ser texto.")
-    correo = correo.strip()
-    if len(correo) > 100 or not _CORREO.fullmatch(correo):
-        raise ValueError("Ingrese un correo válido (máximo 100 caracteres).")
-    return correo
-
-
-def validar_telefono(numero):
-    if not isinstance(numero, str):
-        numero = str(numero)
-    numero = numero.strip()
-    cantidad_digitos = len(re.findall(r"[0-9]", numero))
-    if len(numero) > 20 or not _TELEFONO.fullmatch(numero) or not 8 <= cantidad_digitos <= 15:
-        raise ValueError("El teléfono debe contener entre 8 y 15 dígitos; se admiten +, espacios, paréntesis y guiones.")
-    return numero
-
-
-_FECHA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_SALARIO = re.compile(r"^[0-9]{1,10}(?:[.,][0-9]{1,2})?$")
-
-MAX_NOMBRE = 50
-MAX_CORREO = 100
-MAX_TELEFONO = 20
-MAX_ID = 2_147_483_647
-MAX_SALARIO = Decimal("9999999999.99")
-MAX_BYTES_CLAVE = 72
-
-
-class FormularioCancelado(Exception):
+class FormCancelled(Exception):
     pass
 
 
+def validate_text(value, label, max_length=255, allow_empty=False, kind='general'):
+    if not isinstance(value, str):
+        raise ValueError(f'{label} debe ser texto.')
+    text = value.strip()
+    if not text:
+        if allow_empty:
+            return None
+        raise ValueError(f'{label} es obligatorio.')
+    if len(text) > max_length:
+        raise ValueError(f'{label} no puede superar {max_length} caracteres.')
+    if any(ord(char) < 32 or ord(char) == 127 for char in text):
+        raise ValueError(f'{label} contiene caracteres no permitidos.')
+    if kind == 'person':
+        allowed = " -'.’"
+        if not any(char.isalpha() for char in text) or any(not (char.isalpha() or char in allowed) for char in text):
+            raise ValueError(f'{label} solo puede contener letras, espacios, guiones y apóstrofes.')
+    elif kind == 'name':
+        allowed = " -'.’/&()º°"
+        if not any(char.isalpha() for char in text) or any(not (char.isalpha() or char.isdecimal() or char in allowed) for char in text):
+            raise ValueError(f'{label} contiene caracteres no permitidos.')
+    elif kind == 'description':
+        if not any(char.isalnum() for char in text):
+            raise ValueError(f'{label} debe contener letras o números.')
+    return text
 
-def leer_entrada(mensaje, leer=None):
 
-    if leer is None:
-        leer = input
+def validate_email(value):
+    email = validate_text(value, 'Correo electrónico', 150).lower()
+    if not EMAIL_PATTERN.fullmatch(email):
+        raise ValueError('Ingrese un correo válido, por ejemplo nombre@dominio.cl.')
+    return email
+
+
+def validate_password(value):
+    if not isinstance(value, str) or len(value) < 8 or len(value) > 128 or len(value.encode('utf-8')) > 72:
+        raise ValueError('La contraseña debe tener entre 8 y 128 caracteres y máximo 72 bytes.')
+    if value.isspace() or any(ord(char) < 32 or ord(char) == 127 for char in value):
+        raise ValueError('La contraseña contiene caracteres de control no permitidos.')
+    return value
+
+
+def validate_identifier(value, label='ID'):
+    if type(value) is int:
+        number = value
+    elif isinstance(value, str) and re.fullmatch(r'[0-9]{1,10}', value.strip()):
+        number = int(value.strip())
+    else:
+        raise ValueError(f'{label} debe ser un entero positivo, sin letras ni decimales.')
+    if not 1 <= number <= MAX_IDENTIFIER:
+        raise ValueError(f'{label} debe estar entre 1 y {MAX_IDENTIFIER}.')
+    return number
+
+
+def validate_integer(value, label, minimum=1, maximum=MAX_IDENTIFIER):
+    if type(value) is int:
+        number = value
+    elif isinstance(value, str) and re.fullmatch(r'[0-9]{1,10}', value.strip()):
+        number = int(value.strip())
+    else:
+        raise ValueError(f'{label} debe ser un número entero entre {minimum} y {maximum}.')
+    if number < minimum or number > maximum:
+        raise ValueError(f'{label} debe estar entre {minimum} y {maximum}.')
+    return number
+
+
+def validate_amount(value, label='Monto', positive=False):
+    if type(value) is bool:
+        raise ValueError(f'{label} debe ser numérico.')
+    text = str(value).strip()
+    if not AMOUNT_PATTERN.fullmatch(text):
+        raise ValueError(f'{label} debe tener como máximo 10 dígitos enteros y dos decimales, sin separador de miles.')
     try:
-        valor = leer(mensaje)
-    except (EOFError, KeyboardInterrupt) as error:
-        raise FormularioCancelado() from error
-    if valor.strip().casefold() in ("cancelar", ":q", "salir"):
-        raise FormularioCancelado()
-    return valor
+        number = Decimal(text.replace(',', '.'))
+    except (InvalidOperation, ValueError) as error:
+        raise ValueError(f'{label} no es válido.') from error
+    if not number.is_finite() or number < 0 or (positive and number == 0) or number > MAX_AMOUNT:
+        raise ValueError(f'{label} debe estar entre {"0.01" if positive else "0"} y {MAX_AMOUNT}.')
+    return number
 
 
-def leer_secreto(mensaje):
-    while True:
-        valor = leer_entrada(mensaje, leer_con_asteriscos)
-        if len(valor.encode("utf-8")) > MAX_BYTES_CLAVE:
-            print(f"La contraseña no puede superar {MAX_BYTES_CLAVE} bytes UTF-8.")
-            continue
-        return valor
+def parse_date(value, label='Fecha'):
+    if type(value) is date:
+        return value
+    if type(value) is datetime:
+        return value.date()
+    if not isinstance(value, str) or not DATE_PATTERN.fullmatch(value.strip()):
+        raise ValueError(f'{label} debe tener el formato AAAA-MM-DD (ejemplo: 2027-01-15).')
+    try:
+        return date.fromisoformat(value.strip())
+    except ValueError as error:
+        raise ValueError(f'{label} no existe en el calendario.') from error
 
 
-def pedir_dato(mensaje, validador, leer=None):
+def validate_departure_date(value, label='Fecha', today=None):
+    day = parse_date(value, label)
+    current = today or date.today()
+    try:
+        upper = current.replace(year=current.year + MAX_FUTURE_YEARS)
+    except ValueError:
+        upper = current.replace(year=current.year + MAX_FUTURE_YEARS, day=28)
+    if day < current or day > upper:
+        raise ValueError(f'{label} debe estar entre {current.isoformat()} y {upper.isoformat()}.')
+    return day
 
+
+def validate_date_range(start, end, today=None):
+    start_day = validate_departure_date(start, 'Fecha de inicio', today=today)
+    end_day = validate_departure_date(end, 'Fecha de término', today=today)
+    if end_day < start_day:
+        raise ValueError('La fecha de término no puede ser anterior a la de inicio.')
+    if (end_day - start_day).days > MAX_TRIP_DAYS:
+        raise ValueError(f'El viaje no puede durar más de {MAX_TRIP_DAYS} días.')
+    return start_day, end_day
+
+
+def validate_query_date(value, label='Fecha de consulta', today=None):
+    if value is None or value == '':
+        return None
+    day = parse_date(value, label)
+    current = today or date.today()
+    try:
+        upper = current.replace(year=current.year + MAX_FUTURE_YEARS)
+    except ValueError:
+        upper = current.replace(year=current.year + MAX_FUTURE_YEARS, day=28)
+    lower = date(2000, 1, 1)
+    if day < lower or day > upper:
+        raise ValueError(f'{label} debe estar entre {lower.isoformat()} y {upper.isoformat()}.')
+    return day
+
+
+def validate_query_date_range(start=None, end=None, today=None):
+    first = validate_query_date(start, 'Fecha desde', today=today)
+    last = validate_query_date(end, 'Fecha hasta', today=today)
+    if first is not None and last is not None and first > last:
+        raise ValueError('La fecha hasta no puede ser anterior a la fecha desde.')
+    return first, last
+
+
+def validate_document(value):
+    document = validate_text(value, 'Documento', 30).upper()
+    if not DOCUMENT_PATTERN.fullmatch(document) or not any(char.isdigit() for char in document):
+        raise ValueError('El documento debe tener entre 4 y 30 caracteres e incluir números; se permiten letras, puntos y guiones.')
+    return document
+
+
+def validate_choice(value, choices):
+    text = str(value).strip().lower()
+    valid = {str(item).lower(): str(item) for item in choices}
+    if text not in valid:
+        raise ValueError(f'Seleccione una opción válida: {", ".join(valid.values())}.')
+    return valid[text]
+
+
+def validate_confirmation(value):
+    choice = validate_choice(value, ('s', 'n'))
+    return choice == 's'
+
+
+def validate_demo_payment(value):
+    text = validate_text(value, 'Referencia de pago', 7).upper()
+    if text != 'DEMO-OK':
+        raise ValueError('Para el pago de demostración debe escribir DEMO-OK.')
+    return text
+
+
+def read_value(prompt, validator, allow_empty=False, reader=None):
+    reader = reader or input
     while True:
         try:
-            return validador(leer_entrada(mensaje, leer))
+            response = reader(prompt)
+        except (EOFError, KeyboardInterrupt) as error:
+            raise FormCancelled('Entrada interrumpida.') from error
+        if not isinstance(response, str):
+            raise FormCancelled('Entrada interrumpida.')
+        text = response.strip()
+        if text.casefold() in ('cancelar', ':q'):
+            raise FormCancelled('Operación cancelada.')
+        if not text and allow_empty:
+            return None
+        try:
+            return validator(text)
         except (TypeError, ValueError) as error:
-            print(f"{error} Intente nuevamente o escriba CANCELAR.")
+            print(f'{error} Intente nuevamente o escriba CANCELAR.')
 
 
-def _resumen_id_disponible(registro):
-    if isinstance(registro, dict):
-        numero = registro.get("id")
-        nombre = registro.get("nombre_usuario") or registro.get("nombre")
-    else:
-        numero = next((getattr(registro, campo) for campo in
-                       ("_id", "_id_departamento", "_id_proyecto", "_id_registro", "id")
-                       if getattr(registro, campo, None) is not None), None)
-        nombre = next((getattr(registro, campo) for campo in
-                       ("_nombre", "nombre_usuario", "_descripcion_tarea")
-                       if getattr(registro, campo, None)), None)
-    return f"ID: {numero}" + (f" | {nombre}" if nombre else "")
+def read_text(prompt, label, maximum, kind='name', optional=False):
+    return read_value(prompt, lambda text: validate_text(text, label, maximum, kind=kind), allow_empty=optional)
 
 
-def leer_id_existente(mensaje, buscar, *, etiqueta="El registro", obligatorio=True,
-                     condicion=None, mensaje_condicion="La selección no es válida.", listar=None):
-    if listar is not None:
-        print("Escriba LISTAR para ver los IDs disponibles o CANCELAR para volver.")
+def read_email(prompt='Correo electrónico: '):
+    return read_value(prompt, validate_email)
 
+
+def read_password(prompt='Contraseña: '):
+    return read_value(prompt, validate_password, reader=getpass)
+
+
+def read_password_confirmation():
     while True:
-        texto = leer_entrada(mensaje).strip()
-        if texto.casefold() == "listar" and listar is not None:
-            registros = listar()
-            disponibles = [registro for registro in registros
-                           if condicion is None or condicion(registro)]
-            if not disponibles:
-                print("No hay registros disponibles para esta operación.")
-            else:
-                print("\n===== IDs DISPONIBLES =====")
-                for registro in disponibles:
-                    print(_resumen_id_disponible(registro))
-                print()
-            continue
-        if not texto and not obligatorio:
-            return None
-        if not re.fullmatch(r"[0-9]{1,10}", texto):
-            print("Ingrese un ID compuesto solo por dígitos, o escriba LISTAR o CANCELAR.")
-            continue
-        numero = int(texto)
-        if not 1 <= numero <= MAX_ID:
-            print(f"El ID debe estar entre 1 y {MAX_ID}.")
-            continue
-        objeto = buscar(numero)
-        if objeto is None:
-            print(f"{etiqueta} no existe. Pruebe con otro ID, LISTAR o CANCELAR.")
-            continue
-        if condicion is not None and not condicion(objeto):
-            print(f"{mensaje_condicion} Escriba LISTAR para ver las opciones disponibles.")
-            continue
-        return numero
+        first = read_password('Contraseña (mínimo 8 caracteres): ')
+        second = read_password('Repetir contraseña: ')
+        if first == second:
+            return first
+        print('Las contraseñas no coinciden. Intente nuevamente o escriba CANCELAR.')
 
 
-def avisar_cancelacion():
-    print("Operación cancelada. No se guardaron los datos de este formulario.")
+def read_identifier(prompt, records=None, key=None, optional=False):
+    available = None
+    if records is not None:
+        if not key:
+            raise ValueError('Es necesario indicar la clave del identificador.')
+        available = {validate_identifier(item[key], key) for item in records}
+        if not available and not optional:
+            raise ValueError('No existen registros disponibles para seleccionar.')
+    def check(text):
+        number = validate_identifier(text)
+        if available is not None and number not in available:
+            raise ValueError('El ID no está en los registros disponibles.')
+        return number
+    return read_value(prompt, check, allow_empty=optional)
 
 
-def aviso_cancelacion():
-    print("(Durante un formulario escriba CANCELAR en cualquier campo para volver al menú.)")
+def read_integer(prompt, label, minimum=1, maximum=MAX_IDENTIFIER):
+    return read_value(prompt, lambda text: validate_integer(text, label, minimum, maximum))
 
 
-def leer_texto(mensaje, *, obligatorio=True, campo="Este campo", maximo=MAX_NOMBRE,
-               persona=False, tipo="descripcion"):
-    while True:
-        valor = leer_entrada(mensaje).strip()
-        if not valor and not obligatorio:
-            return ""
-        try:
-            return validar_texto(
-                valor, tipo="persona" if persona else tipo, campo=campo, maximo=maximo
-            )
-        except ValueError as error:
-            print(f"{error} Intente nuevamente o escriba CANCELAR.")
+def read_amount(prompt, label, optional=False, positive=False):
+    return read_value(prompt, lambda text: validate_amount(text, label, positive), allow_empty=optional)
 
 
-def leer_telefono(mensaje, *, obligatorio=True):
-    while True:
-        valor = leer_entrada(mensaje).strip()
-        if not valor and not obligatorio:
-            return ""
-        try:
-            return validar_telefono(valor)
-        except ValueError as error:
-            print(f"{error} Intente nuevamente o escriba CANCELAR.")
+def read_date(prompt, label='Fecha'):
+    return read_value(prompt, lambda text: validate_departure_date(text, label).isoformat())
 
 
-def leer_correo(mensaje, *, obligatorio=True, ocupado=None):
-    while True:
-        valor = leer_entrada(mensaje).strip()
-        if not valor and not obligatorio:
-            return ""
-        try:
-            valor = validar_correo(valor)
-        except ValueError as error:
-            print(f"{error} Intente nuevamente o escriba CANCELAR.")
-            continue
-        if ocupado is not None and ocupado(valor):
-            print("Ya existe un registro con ese correo. Ingrese otro.")
-            continue
-        return valor
+def read_end_date(prompt, start):
+    return read_value(prompt, lambda text: validate_date_range(start, text)[1].isoformat())
 
 
-def leer_fecha(mensaje, *, obligatorio=True):
-    while True:
-        valor = leer_entrada(mensaje).strip()
-        if not valor and not obligatorio:
-            return None
-        if not _FECHA.fullmatch(valor):
-            print("Ingrese una fecha con formato AAAA-MM-DD, por ejemplo 2026-10-20.")
-            continue
-        try:
-            return date.fromisoformat(valor)
-        except ValueError:
-            print("La fecha no existe. Revise el dia y el mes.")
+def read_query_date(prompt, label, start=None):
+    def check(text):
+        day = validate_query_date(text, label)
+        if start is not None:
+            validate_query_date_range(start, day)
+        return day.isoformat()
+    return read_value(prompt, check, allow_empty=True)
 
 
-def leer_entero(mensaje, *, obligatorio=True, minimo=1, maximo=MAX_ID):
-    while True:
-        valor = leer_entrada(mensaje).strip()
-        if not valor and not obligatorio:
-            return None
-        if not re.fullmatch(r"[0-9]{1,10}", valor):
-            print("Ingrese un número entero válido de hasta 10 dígitos.")
-            continue
-        numero = int(valor)
-        if not minimo <= numero <= maximo:
-            print(f"Ingrese un número entre {minimo} y {maximo}.")
-            continue
-        return numero
+def read_choice(prompt, choices):
+    return read_value(prompt, lambda text: validate_choice(text, choices))
 
 
-def leer_real(mensaje, *, obligatorio=True, minimo=0, maximo=MAX_SALARIO):
-    while True:
-        valor = leer_entrada(mensaje).strip()
-        if not valor and not obligatorio:
-            return None
-        if not _SALARIO.fullmatch(valor):
-            print("Ingrese un monto con hasta 10 dígitos enteros y 2 decimales, sin separador de miles.")
-            continue
-        try:
-            numero = Decimal(valor.replace(",", "."))
-        except InvalidOperation:
-            print("Ingrese un monto numérico válido.")
-            continue
-        if not Decimal(str(minimo)) <= numero <= Decimal(str(maximo)):
-            print(f"Ingrese un monto entre {minimo} y {maximo}.")
-            continue
-        return float(numero)
+def read_confirmation(prompt):
+    return read_value(prompt, validate_confirmation)
 
 
-def leer_confirmacion(mensaje):
-    while True:
-        valor = leer_entrada(mensaje).strip().lower()
-        if valor in ("s", "n"):
-            return valor
-        print("Responda 's' para si o 'n' para no.")
+def read_document(prompt='Documento: '):
+    return read_value(prompt, validate_document)
 
 
-def leer_contrasena(mensaje="Contrasena (minimo 8 caracteres): "):
-    while True:
-        valor = leer_secreto(mensaje)
-        if len(valor) >= 8:
-            return valor
-        print("La contraseña debe tener al menos 8 caracteres. Intente nuevamente.")
-
-
-class ErrorFormulario(ValueError):
-    pass
-
-
-def explicar_error(error, operacion):
-    if isinstance(error, ErrorFormulario):
-        print(f"No se pudo completar el formulario: {error}")
-
-    elif isinstance(error, ValueError):
-        print(
-            f"No se pudo {operacion}. "
-            "Revisa que los datos ingresados sean válidos."
-        )
-
-    else:
-        print(
-            f"No se pudo {operacion}. "
-            "Comprueba los datos y la conexión e intenta nuevamente."
-        )
-
-
-def preguntar_reintento():
-    try:
-        return leer_confirmacion(
-            "¿Deseas intentar nuevamente el formulario? (s/n, CANCELAR para volver): "
-        ) == "s"
-    except FormularioCancelado:
-        return False
+def read_demo_payment(prompt='Referencia de pago de prueba: '):
+    return read_value(prompt, validate_demo_payment)

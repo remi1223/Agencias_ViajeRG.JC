@@ -1,0 +1,32 @@
+Depuración de los módulos Python antiguos en Viajes Aventura.
+
+Las clases del dominio NO son archivos obsoletos: ahora están implementadas individualmente y son utilizadas por los servicios y los DAO. Los archivos country.py, destination.py, package.py, reservation.py y user.py fueron sustituidos por implementaciones de las clases UML.
+
+Archivos retirados por estar duplicados o no utilizarse:
+
+src/complementos/entrada_segura.py
+src/complementos/secure_input.py
+src/dominio/modelos.py
+src/dominio/models.py
+src/dominio/package_destinations.py
+src/dominio/reglas.py
+src/persistencia/countryDAO.py
+src/persistencia/destinationDAO.py
+src/persistencia/packageDAO.py
+src/persistencia/package_destinationDAO.py
+src/persistencia/repositorios.py
+src/persistencia/reservationDAO.py
+src/persistencia/reservationsDAO.py
+src/persistencia/userDAO.py
+src/presentation/__init__.py
+src/presentation/common.py
+src/presentation/menu_admin.py
+src/presentation/menu_cliente.py
+src/presentation/menu_country.py
+src/presentation/menu_destination.py
+src/presentation/menu_package.py
+src/presentation/menu_package_destination.py
+src/presentation/menu_reservation.py
+src/presentation/menu_user.py
+
+La presentación vigente se encuentra en src/menus/. Las clases UML se encuentran en src/dominio/; el dominio es funcional, no solo documentación.
