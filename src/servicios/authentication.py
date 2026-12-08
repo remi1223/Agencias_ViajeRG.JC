@@ -39,6 +39,12 @@ def register_user(first_name, last_name, email, password, role='customer', boots
         return UserDAO.create_model(new_user, db)
 
 
+def email_registered(email):
+    email = validate_email(email)
+    with session() as db:
+        return UserDAO.get_by_email(email, db) is not None
+
+
 def authenticate(email, password):
     if not isinstance(email, str) or not isinstance(password, str):
         return None

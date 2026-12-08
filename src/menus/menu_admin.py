@@ -1,3 +1,4 @@
+from complementos.plugins import clean_screen
 from complementos.validation import (
     MAX_SLOTS,
     MAX_STOPS,
@@ -5,6 +6,7 @@ from complementos.validation import (
     MAX_DESTINATION_LENGTH,
     MAX_PACKAGE_LENGTH,
     MAX_DESCRIPTION_LENGTH,
+    FormCancelled,
     read_amount,
     read_choice,
     read_confirmation,
@@ -15,7 +17,23 @@ from complementos.validation import (
     read_query_date,
     read_text,
 )
-from menus.common import SECTION_LABELS, choose_trip_status, display_progress_history, display_records, run_action, show_header
+from menus.common import (
+    choose_trip_status,
+    display_countries_table,
+    display_departures_table,
+    display_destinations_table,
+    display_itinerary_table,
+    display_packages_table,
+    display_passengers_table,
+    display_progress_history,
+    display_progress_table,
+    display_records,
+    display_reservation_details,
+    display_reservations_table,
+    display_transports_table,
+    run_action,
+    show_header,
+)
 from servicios.authentication import require_admin
 from servicios.catalog import CatalogService
 from servicios.packages import PackageService
@@ -36,34 +54,88 @@ def manage_destinations(admin):
         if option in ('1', '2'):
             destination_id = None
             if option == '2':
+                clean_screen()
+                show_header('MODIFICAR DESTINO | SELECCIÓN')
                 destinations = catalog.list_destinations()
-                display_records(destinations)
-                destination_id = read_identifier('ID del destino: ', destinations, 'destination_id')
+                display_destinations_table(destinations)
+                if not destinations:
+                    return
+                print()
+                destination_id = read_identifier('ID del destino a modificar: ', destinations, 'destination_id')
+                selected_dest = next(d for d in destinations if d['destination_id'] == destination_id)
+                clean_screen()
+                show_header(f'MODIFICAR DESTINO #{destination_id}')
+                print(
+                    f"Destino actual : {selected_dest['name']} ({selected_dest['country']})\n"
+                    f"Costo actual   : ${float(selected_dest['base_cost']):,.0f}\n"
+                    f"Descripción    : {selected_dest.get('description') or '-'}"
+                )
+            else:
+                clean_screen()
+                show_header('REGISTRAR DESTINO')
+            print('\nPASO 1: DATOS DEL DESTINO')
             name = read_text('Nombre del destino: ', 'Destino', MAX_DESTINATION_LENGTH)
             countries = catalog.list_countries()
-            display_records(countries)
+            display_countries_table(countries)
+            if not countries:
+                raise ValueError('No hay países registrados.')
             country_id = read_identifier('ID del país: ', countries, 'country_id')
+            country_name = next(item['name'] for item in countries if item['country_id'] == country_id)
+            names_in_country = {
+                item['name'].casefold() for item in catalog.list_destinations()
+                if item['country'].casefold() == country_name.casefold()
+                and item['destination_id'] != destination_id
+            }
+            while name.casefold() in names_in_country:
+                print('Ya existe ese destino en el país seleccionado. Ingrese otro nombre o escriba CANCELAR.')
+                name = read_text('Nombre del destino: ', 'Destino', MAX_DESTINATION_LENGTH)
+            print('\nPASO 2: COSTO Y DESCRIPCIÓN')
             cost = read_amount('Costo base: ', 'Costo base')
             description = read_text('Descripción (opcional): ', 'Descripción', MAX_DESCRIPTION_LENGTH, kind='description', optional=True)
             if option == '1':
+                if not read_confirmation('¿Confirmar registro del destino? (S/N): '):
+                    print('Registro cancelado sin guardar datos.')
+                    return
                 new_id = catalog.add_destination(admin, name, country_id, cost, description)
-                print(f'Destino registrado: {new_id}')
+                print(f'\nDestino #{new_id} registrado correctamente.')
             else:
-                catalog.update_destination(admin, destination_id, name, country_id, cost, description)
-                print('Destino actualizado correctamente.')
+                if read_confirmation('\n¿Confirmar actualización del destino? (S/N): '):
+                    catalog.update_destination(admin, destination_id, name, country_id, cost, description)
+                    print('Destino actualizado correctamente.')
+                else:
+                    print('Operación cancelada sin guardar cambios.')
         elif option == '3':
+            clean_screen()
+            show_header('DESACTIVAR DESTINO')
             destinations = catalog.list_destinations(active_only=True)
-            display_records(destinations)
+            display_destinations_table(destinations)
+            if not destinations:
+                return
+            print()
             destination_id = read_identifier('ID del destino a desactivar: ', destinations, 'destination_id')
             if read_confirmation('¿Confirmar desactivación? (S/N): '):
                 catalog.deactivate_destination(admin, destination_id)
                 print('Destino desactivado. El historial no se elimina.')
         elif option == '4':
-            display_records(catalog.list_destinations())
+            clean_screen()
+            show_header('CATÁLOGO DE DESTINOS')
+            display_destinations_table(catalog.list_destinations())
         else:
-            name = read_text('Nuevo país: ', 'País', MAX_COUNTRY_LENGTH)
+            clean_screen()
+            show_header('REGISTRAR PAÍS')
+            display_countries_table(catalog.list_countries())
+            print()
+            existing = {country['name'].casefold() for country in catalog.list_countries()}
+            while True:
+                name = read_text('Nuevo país: ', 'País', MAX_COUNTRY_LENGTH)
+                if name.casefold() not in existing:
+                    break
+                print('El país ya existe. Ingrese un nombre diferente o escriba CANCELAR.')
+            if not read_confirmation('¿Confirmar registro del país? (S/N): '):
+                print('Registro cancelado sin guardar datos.')
+                return
             country_id = catalog.add_country(admin, name)
-            print(f'País registrado: {country_id}')
+            print(f'País #{country_id} registrado correctamente.')
 
     run_action(operation)
 
@@ -77,19 +149,21 @@ def prepare_package(admin):
         name = read_text('Nombre del paquete: ', 'Nombre del paquete', MAX_PACKAGE_LENGTH)
         base = read_amount('Precio base: ', 'Precio base')
         print('Página 1 validada.')
+        clean_screen()
         show_header('PREPARACIÓN DE PAQUETE | PÁGINA 2/3')
         destinations = catalog.list_destinations(active_only=True)
         transports = catalog.list_transports()
-        display_records(destinations)
-        display_records(transports)
+        display_destinations_table(destinations)
+        display_transports_table(transports)
         maximum = min(MAX_STOPS, len(destinations))
         if maximum < 2 or not transports:
             raise ValueError('Se necesitan al menos dos destinos activos y un transporte registrado.')
+        print()
         count = read_integer('Cantidad de destinos (mínimo 2): ', 'Cantidad de destinos', 2, maximum)
         stops = []
         seen = set()
         for order in range(1, count + 1):
-            print(f'Orden de visita {order}:')
+            print(f'\nOrden de visita {order}:')
             while True:
                 destination_id = read_identifier('ID del destino: ', destinations, 'destination_id')
                 if destination_id not in seen:
@@ -100,6 +174,7 @@ def prepare_package(admin):
             seen.add(destination_id)
         estimated = packages.validate_stops(stops)
         print(f'Página 2 validada. Costo estimado de destinos: ${estimated:,.0f}')
+        clean_screen()
         show_header('PREPARACIÓN DE PAQUETE | PÁGINA 3/3')
         start = read_date('Fecha de inicio (AAAA-MM-DD): ', 'Fecha de inicio')
         end = read_end_date('Fecha de término (AAAA-MM-DD): ', start)
@@ -130,36 +205,56 @@ def manage_packages(admin):
         print('6. Cambiar estado de salida')
         option = read_choice('Opción: ', ('1', '2', '3', '4', '5', '6'))
         if option == '1':
-            display_records(packages.list_packages())
+            clean_screen()
+            show_header('LISTADO DE PAQUETES')
+            display_packages_table(packages.list_packages())
         elif option == '2':
+            clean_screen()
+            show_header('CONSULTAR ITINERARIO')
             rows = packages.list_packages()
-            display_records(rows)
+            display_packages_table(rows)
             package_id = read_identifier('ID del paquete: ', rows, 'package_id')
-            display_records(packages.get_itinerary(package_id))
+            clean_screen()
+            show_header(f'ITINERARIO | PAQUETE #{package_id}')
+            display_itinerary_table(packages.get_itinerary(package_id))
         elif option == '3':
-            display_records(packages.list_departures())
+            clean_screen()
+            show_header('LISTADO DE SALIDAS')
+            display_departures_table(packages.list_departures())
         elif option == '4':
+            clean_screen()
+            show_header('AGREGAR SALIDA A PAQUETE')
             rows = packages.list_packages(active_only=True)
-            display_records(rows)
+            display_packages_table(rows)
             package_id = read_identifier('ID del paquete: ', rows, 'package_id')
             start = read_date('Fecha de inicio (AAAA-MM-DD): ', 'Fecha de inicio')
             end = read_end_date('Fecha de término (AAAA-MM-DD): ', start)
             slots = read_integer('Cupos: ', 'Cupos', 1, MAX_SLOTS)
             price = read_amount('Precio por persona (vacío = cálculo automático): ', 'Precio por persona', optional=True)
+            if not read_confirmation('¿Confirmar creación de la salida? (S/N): '):
+                print('Operación cancelada sin guardar datos.')
+                return
             departure_id = packages.create_departure(admin, package_id, start, end, slots, price)
             print(f'Salida creada: #{departure_id}')
         elif option == '5':
+            clean_screen()
+            show_header('DESACTIVAR PAQUETE')
             rows = packages.list_packages(active_only=True)
-            display_records(rows)
+            display_packages_table(rows)
             package_id = read_identifier('ID del paquete: ', rows, 'package_id')
             if read_confirmation('¿Confirmar desactivación? (S/N): '):
                 packages.deactivate_package(admin, package_id)
                 print('Paquete desactivado.')
         else:
+            clean_screen()
+            show_header('CAMBIAR ESTADO DE SALIDA')
             rows = packages.list_departures()
-            display_records(rows)
+            display_departures_table(rows)
             departure_id = read_identifier('ID de salida: ', rows, 'departure_id')
             status = choose_trip_status()
+            if not read_confirmation('¿Confirmar cambio de estado de la salida? (S/N): '):
+                print('Operación cancelada sin guardar cambios.')
+                return
             packages.update_departure_status(admin, departure_id, status)
             print('Estado actualizado.')
 
@@ -179,10 +274,11 @@ def manage_reservations(admin):
         print('6. Consultar historial de seguimiento')
         option = read_choice('Opción: ', ('1', '2', '3', '4', '5', '6'))
         if option == '5':
+            clean_screen()
             show_header('CONSULTA DE PASAJEROS')
             print('Deje el ID del paquete vacío para consultar todos los paquetes.')
             packages = PackageService().list_packages()
-            display_records(packages)
+            display_packages_table(packages)
             package_id = read_identifier('ID del paquete (vacío = todos): ', packages, 'package_id', optional=True)
             print('Filtre por fecha de salida. Puede dejar cualquiera de las fechas vacía.')
             start = read_query_date('Fecha desde (AAAA-MM-DD, opcional): ', 'Fecha desde')
@@ -195,23 +291,33 @@ def manage_reservations(admin):
             states = {'1': None, '2': 'Planned', '3': 'In Progress', '4': 'Completed', '5': 'Cancelled'}
             status = states[read_choice('Estado del pasajero: ', states)]
             results = reservations.get_passengers_by_filters(admin, package_id, start, end, status)
+            clean_screen()
+            show_header('RESULTADOS DE PASAJEROS')
             print(f'Pasajeros encontrados: {len(results)}')
             display_records(results)
             return
         records = reservations.list_reservations(admin, all_records=True)
         if option == '1':
-            display_records(records)
+            clean_screen()
+            show_header('LISTADO DE RESERVAS')
+            display_reservations_table(records)
             return
-        display_records(records)
+        clean_screen()
+        show_header('SELECCIONAR RESERVA')
+        display_reservations_table(records)
+        if not records:
+            return
         reservation_id = read_identifier('ID de reserva: ', records, 'reservation_id')
         if option == '2':
             data = reservations.get_details(admin, reservation_id)
-            for section, rows in data.items():
-                print(f'\n{SECTION_LABELS.get(section, section.upper())}')
-                display_records([rows] if isinstance(rows, dict) else rows)
+            clean_screen()
+            show_header(f'DETALLE DE RESERVA #{reservation_id}')
+            display_reservation_details(data)
         elif option == '3':
             data = reservations.get_details(admin, reservation_id)
-            display_records(data['progress'])
+            clean_screen()
+            show_header(f'ACTUALIZAR PROGRESO | RESERVA #{reservation_id}')
+            display_progress_table(data['progress'])
             progress_id = read_identifier('ID del registro de progreso: ', data['progress'], 'progress_id')
             status = choose_trip_status()
             notes = read_text('Observación (opcional): ', 'Observación', MAX_DESCRIPTION_LENGTH, kind='description', optional=True)
@@ -223,12 +329,17 @@ def manage_reservations(admin):
                     print('El estado ya era el seleccionado. No se agregó un cambio duplicado.')
         elif option == '6':
             data = reservations.get_details(admin, reservation_id)
-            display_records(data['passengers'])
+            clean_screen()
+            show_header(f'HISTORIAL DE SEGUIMIENTO | RESERVA #{reservation_id}')
+            display_passengers_table(data['passengers'])
             passenger_id = read_identifier('ID del pasajero: ', data['passengers'], 'reservation_passenger_id')
             stages = [item for item in data['progress'] if item['reservation_passenger_id'] == passenger_id]
-            display_records(stages)
+            clean_screen()
+            show_header(f'ETAPAS DEL PASAJERO #{passenger_id}')
+            display_progress_table(stages)
             progress_id = read_identifier('ID del avance de la etapa: ', stages, 'progress_id')
             history = reservations.get_progress_history(admin, reservation_id, progress_id)
+            clean_screen()
             display_progress_history(history, detailed=True)
         else:
             if read_confirmation('¿Confirmar cancelación? (S/N): '):
@@ -248,7 +359,11 @@ def admin_menu(user):
         print('3. Consultar paquetes y administrar salidas')
         print('4. Gestionar reservas y seguimiento')
         print('0. Cerrar sesión')
-        option = read_choice('Seleccione una opción: ', ('0', '1', '2', '3', '4'))
+        try:
+            option = read_choice('Seleccione una opción: ', ('0', '1', '2', '3', '4'))
+        except FormCancelled:
+            print('Regresando al inicio.')
+            return
         if option == '0':
             return
         actions = {'1': manage_destinations, '2': prepare_package, '3': manage_packages, '4': manage_reservations}

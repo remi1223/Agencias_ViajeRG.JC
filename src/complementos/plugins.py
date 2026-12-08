@@ -10,10 +10,10 @@ def clean_screen():
 def pause_and_clean():
     while True:
         try:
-            value = input('\nPresione Enter para continuar...')
+            value = input('\nPresione Enter o escriba CANCELAR para volver...')
         except (EOFError, KeyboardInterrupt):
             break
-        if not value.strip():
+        if not value.strip() or value.strip().casefold() == 'cancelar':
             break
-        print('Presione únicamente Enter para continuar.')
+        print('Presione Enter o escriba CANCELAR para volver al menú.')
     clean_screen()

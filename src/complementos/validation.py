@@ -1,5 +1,7 @@
+import os
 import re
-from datetime import date, datetime, timedelta
+import sys
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from getpass import getpass
 
@@ -23,6 +25,77 @@ DOCUMENT_PATTERN = re.compile(r'^[A-Za-z0-9][A-Za-z0-9.\-]{3,29}$')
 
 class FormCancelled(Exception):
     pass
+
+
+def _input_masked_password(prompt='Contraseña: '):
+    if not sys.stdin or not sys.stdin.isatty():
+        return getpass(prompt)
+
+    sys.stdout.write(prompt)
+    sys.stdout.flush()
+    chars = []
+
+    if os.name == 'nt':
+        import msvcrt
+
+        while True:
+            ch = msvcrt.getwch()
+            if ch in ('\r', '\n'):
+                sys.stdout.write('\n')
+                sys.stdout.flush()
+                return ''.join(chars)
+            if ch == '\x03':
+                sys.stdout.write('\n')
+                sys.stdout.flush()
+                raise KeyboardInterrupt
+            if ch in ('\b', '\x7f'):
+                if chars:
+                    chars.pop()
+                    sys.stdout.write('\b \b')
+                    sys.stdout.flush()
+            elif ch in ('\x00', '\xe0'):
+                msvcrt.getwch()
+            elif ch.isprintable():
+                chars.append(ch)
+                sys.stdout.write('*')
+                sys.stdout.flush()
+    else:
+        import termios
+        import tty
+
+        fd = sys.stdin.fileno()
+        old_settings = termios.tcgetattr(fd)
+        try:
+            tty.setraw(fd)
+            while True:
+                ch = sys.stdin.read(1)
+                if ch in ('\r', '\n'):
+                    sys.stdout.write('\r\n')
+                    sys.stdout.flush()
+                    return ''.join(chars)
+                if ch == '\x03':
+                    sys.stdout.write('\r\n')
+                    sys.stdout.flush()
+                    raise KeyboardInterrupt
+                if ch == '\x04':
+                    sys.stdout.write('\r\n')
+                    sys.stdout.flush()
+                    raise EOFError
+                if ch in ('\x7f', '\b'):
+                    if chars:
+                        chars.pop()
+                        sys.stdout.write('\b \b')
+                        sys.stdout.flush()
+                elif ch == '\x1b':
+                    next1 = sys.stdin.read(1)
+                    if next1 == '[':
+                        sys.stdin.read(1)
+                elif ch.isprintable():
+                    chars.append(ch)
+                    sys.stdout.write('*')
+                    sys.stdout.flush()
+        finally:
+            termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
 
 
 def validate_text(value, label, max_length=255, allow_empty=False, kind='general'):
@@ -214,21 +287,26 @@ def read_text(prompt, label, maximum, kind='name', optional=False):
     return read_value(prompt, lambda text: validate_text(text, label, maximum, kind=kind), allow_empty=optional)
 
 
-def read_email(prompt='Correo electrónico: '):
-    return read_value(prompt, validate_email)
+def read_email(prompt='Correo electrónico: ', is_registered=None):
+    def check(text):
+        email = validate_email(text)
+        if is_registered is not None and is_registered(email):
+            raise ValueError('El correo ya está registrado. Ingrese uno diferente.')
+        return email
+    return read_value(prompt, check)
 
 
 def read_password(prompt='Contraseña: '):
-    return read_value(prompt, validate_password, reader=getpass)
+    return read_value(prompt, validate_password, reader=_input_masked_password)
 
 
 def read_password_confirmation():
+    first = read_password('Contraseña (mínimo 8 caracteres): ')
     while True:
-        first = read_password('Contraseña (mínimo 8 caracteres): ')
         second = read_password('Repetir contraseña: ')
         if first == second:
             return first
-        print('Las contraseñas no coinciden. Intente nuevamente o escriba CANCELAR.')
+        print('Las contraseñas no coinciden. Repita la confirmación o escriba CANCELAR para comenzar de nuevo.')
 
 
 def read_identifier(prompt, records=None, key=None, optional=False):

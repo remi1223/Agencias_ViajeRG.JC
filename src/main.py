@@ -1,20 +1,23 @@
 from complementos.plugins import pause_and_clean
-from complementos.validation import FormCancelled, read_choice, read_email, read_password, read_password_confirmation, read_text
+from complementos.validation import FormCancelled, read_choice, read_confirmation, read_email, read_password, read_password_confirmation, read_text
 from menus.common import show_header
 from menus.menu_admin import admin_menu
 from menus.menu_customer import customer_menu
 from persistencia.create_database import create_tables
 from persistencia.seed_admin import prepare_initial_admin
 from persistencia.seed_database import seed_demo_data, seed_reference_data
-from servicios.authentication import authenticate, close_session, register_user
+from servicios.authentication import authenticate, close_session, email_registered, register_user
 
 
 def register_customer():
     show_header('CREAR CUENTA DE CLIENTE')
     first = read_text('Nombre: ', 'Nombre', 80, kind='person')
     last = read_text('Apellido: ', 'Apellido', 80, kind='person')
-    email = read_email('Correo: ')
+    email = read_email('Correo: ', is_registered=email_registered)
     password = read_password_confirmation()
+    if not read_confirmation('¿Confirmar registro de cliente? (S/N): '):
+        print('Registro cancelado sin guardar datos.')
+        return
     user_id = register_user(first, last, email, password)
     print(f'Cliente #{user_id} registrado correctamente.')
 
@@ -64,7 +67,8 @@ def main():
                 register_customer()
                 pause_and_clean()
         except FormCancelled:
-            print('Operación cancelada.')
+            print('Operación cancelada. Regresando al inicio.')
+            pause_and_clean()
         except (ValueError, PermissionError, RuntimeError) as error:
             print(f'Operación no realizada: {error}')
             pause_and_clean()
