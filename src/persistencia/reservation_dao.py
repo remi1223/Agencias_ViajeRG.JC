@@ -18,7 +18,7 @@ class ReservationDAO(BaseDAO):
             JOIN packages p ON d.package_id=p.package_id'''
         if user_id is not None:
             statement += ' WHERE r.user_id=?'
-        statement += ' ORDER BY r.reservation_id DESC'
+        statement += ' ORDER BY r.reservation_id ASC'
         return db.all(statement, () if user_id is None else (user_id,))
 
     @classmethod

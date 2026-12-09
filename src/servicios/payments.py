@@ -1,8 +1,3 @@
-import hmac
-
-
 class PaymentValidator:
-    def verify(self, referencia):
-        if not isinstance(referencia, str):
-            return False
-        return hmac.compare_digest(referencia.strip().upper(), 'DEMO-OK')
+    def verify(self, confirmed):
+        return confirmed is True

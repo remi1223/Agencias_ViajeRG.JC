@@ -11,12 +11,13 @@ MAX_AMOUNT = Decimal('9999999999.99')
 MAX_PASSENGERS = 20
 MAX_STOPS = 20
 MAX_SLOTS = 1000
-MAX_FUTURE_YEARS = 5
+MIN_DEPARTURE_DATE = date(2026, 12, 1)
 MAX_TRIP_DAYS = 180
 MAX_COUNTRY_LENGTH = 60
 MAX_DESTINATION_LENGTH = 80
 MAX_PACKAGE_LENGTH = 100
 MAX_DESCRIPTION_LENGTH = 400
+MAX_PERSON_NAME_LENGTH = 20
 EMAIL_PATTERN = re.compile(r'^[A-Za-z0-9_%+\-]+(?:\.[A-Za-z0-9_%+\-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$')
 DATE_PATTERN = re.compile(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
 AMOUNT_PATTERN = re.compile(r'^[0-9]{1,10}(?:[.,][0-9]{1,2})?$')
@@ -102,6 +103,8 @@ def validate_text(value, label, max_length=255, allow_empty=False, kind='general
     if not isinstance(value, str):
         raise ValueError(f'{label} debe ser texto.')
     text = value.strip()
+    if kind == 'person':
+        max_length = min(max_length, MAX_PERSON_NAME_LENGTH)
     if not text:
         if allow_empty:
             return None
@@ -111,9 +114,9 @@ def validate_text(value, label, max_length=255, allow_empty=False, kind='general
     if any(ord(char) < 32 or ord(char) == 127 for char in text):
         raise ValueError(f'{label} contiene caracteres no permitidos.')
     if kind == 'person':
-        allowed = " -'.’"
-        if not any(char.isalpha() for char in text) or any(not (char.isalpha() or char in allowed) for char in text):
-            raise ValueError(f'{label} solo puede contener letras, espacios, guiones y apóstrofes.')
+        text = ' '.join(text.split())
+        if len(text) < 2 or not re.fullmatch(r"[^\W\d_]+(?:[ '\-’][^\W\d_]+)*", text):
+            raise ValueError(f'{label} debe tener al menos dos letras y solo puede incluir letras, espacios, guiones y apóstrofes entre palabras.')
     elif kind == 'name':
         allowed = " -'.’/&()º°"
         if not any(char.isalpha() for char in text) or any(not (char.isalpha() or char.isdecimal() or char in allowed) for char in text):
@@ -193,13 +196,8 @@ def parse_date(value, label='Fecha'):
 
 def validate_departure_date(value, label='Fecha', today=None):
     day = parse_date(value, label)
-    current = today or date.today()
-    try:
-        upper = current.replace(year=current.year + MAX_FUTURE_YEARS)
-    except ValueError:
-        upper = current.replace(year=current.year + MAX_FUTURE_YEARS, day=28)
-    if day < current or day > upper:
-        raise ValueError(f'{label} debe estar entre {current.isoformat()} y {upper.isoformat()}.')
+    if day < MIN_DEPARTURE_DATE:
+        raise ValueError(f'{label} debe ser igual o posterior a {MIN_DEPARTURE_DATE.isoformat()}.')
     return day
 
 
@@ -217,14 +215,9 @@ def validate_query_date(value, label='Fecha de consulta', today=None):
     if value is None or value == '':
         return None
     day = parse_date(value, label)
-    current = today or date.today()
-    try:
-        upper = current.replace(year=current.year + MAX_FUTURE_YEARS)
-    except ValueError:
-        upper = current.replace(year=current.year + MAX_FUTURE_YEARS, day=28)
     lower = date(2000, 1, 1)
-    if day < lower or day > upper:
-        raise ValueError(f'{label} debe estar entre {lower.isoformat()} y {upper.isoformat()}.')
+    if day < lower:
+        raise ValueError(f'{label} debe ser igual o posterior a {lower.isoformat()}.')
     return day
 
 
@@ -243,6 +236,31 @@ def validate_document(value):
     return document
 
 
+
+def validate_rut(value):
+    text = validate_text(value, 'RUT', 14).upper()
+    if not re.fullmatch(r'(?:[0-9]{3}\.[0-9]{3}|[0-9]{1,2}\.[0-9]{3}\.[0-9]{3})-[0-9K]', text):
+        raise ValueError('Ingrese el RUT con puntos y guion (ejemplo: 12.345.678-5).')
+    return text
+
+
+def validate_passport(value):
+    document = validate_text(value, 'Pasaporte', 20).upper()
+    if not re.fullmatch(r'[A-Z0-9]{5,20}', document):
+        raise ValueError('El pasaporte debe contener entre 5 y 20 letras o números, sin espacios ni símbolos.')
+    if not any(char.isdigit() for char in document):
+        raise ValueError('El pasaporte debe incluir al menos un número.')
+    return document
+
+
+def validate_passenger_document(value, document_type):
+    if document_type == 'rut':
+        return validate_rut(value)
+    if document_type == 'passport':
+        return validate_passport(value)
+    raise ValueError('El tipo de documento debe ser RUT o pasaporte.')
+
+
 def validate_choice(value, choices):
     text = str(value).strip().lower()
     valid = {str(item).lower(): str(item) for item in choices}
@@ -254,13 +272,6 @@ def validate_choice(value, choices):
 def validate_confirmation(value):
     choice = validate_choice(value, ('s', 'n'))
     return choice == 's'
-
-
-def validate_demo_payment(value):
-    text = validate_text(value, 'Referencia de pago', 7).upper()
-    if text != 'DEMO-OK':
-        raise ValueError('Para el pago de demostración debe escribir DEMO-OK.')
-    return text
 
 
 def read_value(prompt, validator, allow_empty=False, reader=None):
@@ -358,9 +369,23 @@ def read_confirmation(prompt):
     return read_value(prompt, validate_confirmation)
 
 
+def read_document_type():
+    print('Tipo de documento:')
+    print('1. RUT chileno')
+    print('2. Pasaporte')
+    option = read_choice('Seleccione una opción (1/2): ', ('1', '2'))
+    return 'rut' if option == '1' else 'passport'
+
+
+def read_document_by_type(document_type):
+    if document_type == 'rut':
+        return read_value('RUT (ejemplo: 12.345.678-5): ', validate_rut)
+    if document_type == 'passport':
+        return read_value('Número de pasaporte: ', validate_passport)
+    raise ValueError('Tipo de documento no válido.')
+
+
 def read_document(prompt='Documento: '):
     return read_value(prompt, validate_document)
 
 
-def read_demo_payment(prompt='Referencia de pago de prueba: '):
-    return read_value(prompt, validate_demo_payment)

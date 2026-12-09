@@ -38,6 +38,32 @@ class ProgressHistoryDAO(BaseDAO):
         return len(records)
 
     @classmethod
+    def list_customer_changes(cls, db, user_id, reservation_id=None):
+        sql = '''SELECT h.history_id, r.reservation_id,
+            rp.first_name AS passenger_first_name,
+            rp.last_name AS passenger_last_name,
+            ri.visit_order, ri.destination_name,
+            old_status.name AS previous_status,
+            new_status.name AS new_status,
+            h.changed_at, h.notes
+            FROM passenger_progress_history h
+            JOIN passenger_progress progress ON progress.progress_id=h.progress_id
+            JOIN reservation_passengers rp ON rp.reservation_passenger_id=progress.reservation_passenger_id
+            JOIN reservations r ON r.reservation_id=rp.reservation_id
+            JOIN reservation_itinerary ri ON ri.itinerary_id=progress.itinerary_id
+            LEFT JOIN trip_status old_status ON old_status.trip_status_id=h.previous_status_id
+            JOIN trip_status new_status ON new_status.trip_status_id=h.new_status_id
+            WHERE r.user_id=? AND ri.reservation_id=r.reservation_id
+              AND h.previous_status_id IS NOT NULL
+              AND h.previous_status_id<>h.new_status_id'''
+        params = [user_id]
+        if reservation_id is not None:
+            sql += ' AND r.reservation_id=?'
+            params.append(reservation_id)
+        sql += ' ORDER BY h.changed_at DESC, h.history_id DESC'
+        return db.all(sql, tuple(params))
+
+    @classmethod
     def list_for_progress(cls, db, progress_id):
         return db.all('''SELECT h.history_id, h.progress_id,
             previous_state.name AS previous_status, new_state.name AS new_status,

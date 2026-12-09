@@ -1,3 +1,6 @@
+from shutil import get_terminal_size
+from textwrap import fill, wrap
+
 from complementos.plugins import clean_screen, pause_and_clean
 from complementos.validation import FormCancelled, read_choice
 
@@ -125,7 +128,63 @@ def run_action(func):
 
 
 def _format_money(value):
-    return f"${float(value):,.0f}"
+    return f'${float(value):,.0f}'
+
+
+def print_wrapped_table(headers, rows, preferred_widths=None, minimum_widths=None, right_align=()):
+    if not rows:
+        print('No hay registros disponibles.')
+        return
+    headers = tuple(str(header) for header in headers)
+    records = [tuple('-' if value is None else str(value) for value in record) for record in rows]
+    if any(len(record) != len(headers) for record in records):
+        raise ValueError('Las filas no coinciden con las columnas de la tabla.')
+    natural = [max(len(header), *(len(row[index]) for row in records)) for index, header in enumerate(headers)]
+    widths = list(preferred_widths) if preferred_widths else [min(30, value) for value in natural]
+    if len(widths) != len(headers):
+        raise ValueError('La configuración de columnas no coincide con la tabla.')
+    widths = [max(3, min(width, natural[index])) for index, width in enumerate(widths)]
+    minimums = list(minimum_widths) if minimum_widths else [3] * len(headers)
+    if len(minimums) != len(headers):
+        raise ValueError('La configuración mínima de columnas no coincide con la tabla.')
+    limit = min(120, max(60, get_terminal_size(fallback=(112, 24)).columns - 1))
+    spacing = 3 * (len(headers) - 1)
+    while sum(widths) + spacing > limit:
+        available = [index for index in range(len(widths)) if widths[index] > minimums[index]]
+        if not available:
+            break
+        index = max(available, key=lambda item: widths[item] - minimums[item])
+        widths[index] -= 1
+    while sum(widths) + spacing > limit:
+        available = [index for index, width in enumerate(widths) if width > 3]
+        if not available:
+            break
+        index = max(available, key=lambda item: widths[item])
+        widths[index] -= 1
+
+    def pieces(value, width):
+        parts = []
+        for block in value.splitlines() or ['']:
+            parts.extend(wrap(block, width=width, break_long_words=True, break_on_hyphens=False,
+                              replace_whitespace=False, drop_whitespace=True) or [''])
+        return parts
+
+    def print_row(values):
+        groups = [pieces(value, width) for value, width in zip(values, widths)]
+        for line in range(max(len(group) for group in groups)):
+            cells = []
+            for index, (group, width) in enumerate(zip(groups, widths)):
+                value = group[line] if line < len(group) else ''
+                cells.append(value.rjust(width) if index in right_align else value.ljust(width))
+            print(' | '.join(cells))
+
+    border = '-' * (sum(widths) + spacing)
+    print(border)
+    print_row(headers)
+    print(border)
+    for row in records:
+        print_row(row)
+        print(border)
 
 
 def display_countries_table(countries):
@@ -133,13 +192,9 @@ def display_countries_table(countries):
     if not countries:
         print('No hay países registrados.')
         return
-    header = f"{'ID':<4} | {'Nombre del País':<30}"
-    print('-' * len(header))
-    print(header)
-    print('-' * len(header))
-    for country in countries:
-        print(f"{country['country_id']:<4} | {str(country['name'])[:30]:<30}")
-    print('-' * len(header))
+    print_wrapped_table(('ID', 'Nombre del País'), [
+        (country['country_id'], country['name']) for country in countries
+    ], (4, 32), (3, 12))
 
 
 def display_destinations_table(destinations):
@@ -147,31 +202,16 @@ def display_destinations_table(destinations):
     if not destinations:
         print('No hay destinos disponibles.')
         return
-    max_desc = max(
-        len('Descripción'),
-        *(len(str(dest.get('description') or '-')) for dest in destinations),
+    print_wrapped_table(
+        ('ID', 'Destino', 'País', 'Costo Base', 'Estado', 'Descripción'),
+        [
+            (dest['destination_id'], dest.get('name', ''), dest.get('country', ''),
+             _format_money(dest['base_cost']),
+             'Activo' if dest.get('is_active') else 'Inactivo',
+             dest.get('description') or '-')
+            for dest in destinations
+        ], (4, 21, 15, 13, 10, 39), (3, 11, 8, 10, 6, 18), right_align=(3,)
     )
-    header = (
-        f"{'ID':<4} | {'Destino':<22} | {'País':<16} | "
-        f"{'Costo Base':>13} | {'Estado':<10} | {'Descripción':<{max_desc}}"
-    )
-    print('-' * len(header))
-    print(header)
-    print('-' * len(header))
-    for dest in destinations:
-        status = 'Activo' if dest.get('is_active') else 'Inactivo'
-        name = str(dest.get('name', ''))[:22]
-        country = str(dest.get('country', ''))[:16]
-        desc = str(dest.get('description') or '-')
-        print(
-            f"{dest['destination_id']:<4} | "
-            f"{name:<22} | "
-            f"{country:<16} | "
-            f"{_format_money(dest['base_cost']):>13} | "
-            f"{status:<10} | "
-            f"{desc}"
-        )
-    print('-' * len(header))
 
 
 def display_transports_table(transports):
@@ -179,14 +219,10 @@ def display_transports_table(transports):
     if not transports:
         print('No hay medios de transporte registrados.')
         return
-    header = f"{'ID':<4} | {'Transporte':<28}"
-    print('-' * len(header))
-    print(header)
-    print('-' * len(header))
-    for tr in transports:
-        label = VALUE_LABELS.get(tr.get('name'), tr.get('name', ''))[:28]
-        print(f"{tr['transport_type_id']:<4} | {label:<28}")
-    print('-' * len(header))
+    print_wrapped_table(('ID', 'Transporte'), [
+        (item['transport_type_id'], VALUE_LABELS.get(item.get('name'), item.get('name', '')))
+        for item in transports
+    ], (4, 30), (3, 12))
 
 
 def display_packages_table(packages):
@@ -194,21 +230,15 @@ def display_packages_table(packages):
     if not packages:
         print('No hay paquetes disponibles.')
         return
-    header = f"{'ID':<4} | {'Nombre del Paquete':<32} | {'Precio Base':>13} | {'Destinos':>8} | {'Estado':<10}"
-    print('-' * len(header))
-    print(header)
-    print('-' * len(header))
-    for pkg in packages:
-        status = 'Activo' if pkg.get('is_active') else 'Inactivo'
-        name = str(pkg['name'])[:32]
-        print(
-            f"{pkg['package_id']:<4} | "
-            f"{name:<32} | "
-            f"{_format_money(pkg['base_price']):>13} | "
-            f"{pkg.get('destinations_count', 0):>8} | "
-            f"{status:<10}"
-        )
-    print('-' * len(header))
+    print_wrapped_table(
+        ('ID', 'Nombre del Paquete', 'Precio Base', 'Destinos', 'Estado'),
+        [
+            (pkg['package_id'], pkg['name'], _format_money(pkg['base_price']),
+             pkg.get('destinations_count', 0),
+             'Activo' if pkg.get('is_active') else 'Inactivo')
+            for pkg in packages
+        ], (4, 42, 13, 8, 10), (3, 16, 11, 6, 7), right_align=(2, 3)
+    )
 
 
 def display_departures_table(departures):
@@ -216,26 +246,15 @@ def display_departures_table(departures):
     if not departures:
         print('No hay salidas disponibles.')
         return
-    header = (
-        f"{'ID':<4} | {'Paquete':<28} | {'Inicio':<10} | {'Término':<10} | "
-        f"{'Precio/Pers.':>13} | {'Cupos':>5} | {'Estado':<12}"
+    print_wrapped_table(
+        ('ID', 'Paquete', 'Inicio', 'Término', 'Precio/Pers.', 'Cupos', 'Estado'),
+        [
+            (dep['departure_id'], dep.get('package_name', ''), dep['start_date'],
+             dep['end_date'], _format_money(dep['price']), dep['available_slots'],
+             VALUE_LABELS.get(dep.get('trip_status'), dep.get('trip_status', '')))
+            for dep in departures
+        ], (4, 32, 10, 10, 13, 5, 13), (3, 14, 9, 9, 11, 5, 9), right_align=(4, 5)
     )
-    print('-' * len(header))
-    print(header)
-    print('-' * len(header))
-    for dep in departures:
-        name = str(dep.get('package_name', ''))[:28]
-        status = VALUE_LABELS.get(dep.get('trip_status'), dep.get('trip_status', ''))
-        print(
-            f"{dep['departure_id']:<4} | "
-            f"{name:<28} | "
-            f"{str(dep['start_date']):<10} | "
-            f"{str(dep['end_date']):<10} | "
-            f"{_format_money(dep['price']):>13} | "
-            f"{dep['available_slots']:>5} | "
-            f"{status:<12}"
-        )
-    print('-' * len(header))
 
 
 def display_itinerary_table(stops):
@@ -243,20 +262,15 @@ def display_itinerary_table(stops):
     if not stops:
         print('Este paquete no tiene etapas registradas.')
         return
-    header = f"{'Orden':<5} | {'Destino':<26} | {'Transporte':<20} | {'Costo Base':>13}"
-    print('-' * len(header))
-    print(header)
-    print('-' * len(header))
-    for stop in stops:
-        dest = str(stop.get('destination', ''))[:26]
-        trans = VALUE_LABELS.get(stop.get('transport'), stop.get('transport', ''))[:20]
-        print(
-            f"{stop['visit_order']:<5} | "
-            f"{dest:<26} | "
-            f"{trans:<20} | "
-            f"{_format_money(stop['base_cost']):>13}"
-        )
-    print('-' * len(header))
+    print_wrapped_table(
+        ('Orden', 'Destino', 'Transporte', 'Costo Base'),
+        [
+            (stop['visit_order'], stop.get('destination', ''),
+             VALUE_LABELS.get(stop.get('transport'), stop.get('transport', '')),
+             _format_money(stop['base_cost']))
+            for stop in stops
+        ], (5, 33, 25, 15), (4, 12, 12, 11), right_align=(3,)
+    )
 
 
 def display_reservations_table(reservations):
@@ -264,46 +278,47 @@ def display_reservations_table(reservations):
     if not reservations:
         print('No hay reservas registradas.')
         return
-    has_email = any('email' in r for r in reservations)
+    has_email = any('email' in reservation for reservation in reservations)
     if has_email:
-        header = (
-            f"{'ID':<4} | {'Cliente':<24} | {'Paquete':<24} | {'Inicio':<10} | "
-            f"{'Pers.':>5} | {'Total':>12} | {'Estado':<11}"
-        )
+        headers = ('ID', 'Cliente', 'Paquete', 'Inicio', 'Pers.', 'Total', 'Estado')
+        rows = [
+            (res['reservation_id'], res.get('email', ''), res.get('package_name', ''),
+             res.get('start_date', ''), res['number_of_people'],
+             _format_money(res['total_amount']), VALUE_LABELS.get(res.get('status'), res.get('status', '')))
+            for res in reservations
+        ]
+        print_wrapped_table(headers, rows, (4, 26, 29, 10, 5, 13, 12),
+                            (3, 12, 13, 9, 4, 11, 9), right_align=(4, 5))
     else:
-        header = (
-            f"{'ID':<4} | {'Paquete':<28} | {'Inicio':<10} | {'Término':<10} | "
-            f"{'Pers.':>5} | {'Total':>12} | {'Estado':<11}"
-        )
-    print('-' * len(header))
-    print(header)
-    print('-' * len(header))
-    for res in reservations:
-        status = VALUE_LABELS.get(res.get('status'), res.get('status', ''))
-        if has_email:
-            email = str(res.get('email', ''))[:24]
-            pkg = str(res.get('package_name', ''))[:24]
-            print(
-                f"{res['reservation_id']:<4} | "
-                f"{email:<24} | "
-                f"{pkg:<24} | "
-                f"{str(res.get('start_date', '')):<10} | "
-                f"{res['number_of_people']:>5} | "
-                f"{_format_money(res['total_amount']):>12} | "
-                f"{status:<11}"
-            )
-        else:
-            pkg = str(res.get('package_name', ''))[:28]
-            print(
-                f"{res['reservation_id']:<4} | "
-                f"{pkg:<28} | "
-                f"{str(res.get('start_date', '')):<10} | "
-                f"{str(res.get('end_date', '')):<10} | "
-                f"{res['number_of_people']:>5} | "
-                f"{_format_money(res['total_amount']):>12} | "
-                f"{status:<11}"
-            )
-    print('-' * len(header))
+        headers = ('ID', 'Paquete', 'Inicio', 'Término', 'Pers.', 'Total', 'Estado')
+        rows = [
+            (res['reservation_id'], res.get('package_name', ''),
+             res.get('start_date', ''), res.get('end_date', ''),
+             res['number_of_people'], _format_money(res['total_amount']),
+             VALUE_LABELS.get(res.get('status'), res.get('status', '')))
+            for res in reservations
+        ]
+        print_wrapped_table(headers, rows, (4, 31, 10, 10, 5, 13, 12),
+                            (3, 13, 9, 9, 4, 11, 9), right_align=(4, 5))
+
+
+def display_passenger_report_table(passengers):
+    print('\nPASAJEROS POR PAQUETE, FECHA Y ESTADO')
+    if not passengers:
+        print('No se encontraron pasajeros para los filtros seleccionados.')
+        return
+    print_wrapped_table(
+        ('ID', 'Reserva', 'Pasajero', 'Documento', 'Paquete', 'Salida', 'Estado', 'Etapas'),
+        [
+            (person['reservation_passenger_id'], person['reservation_id'],
+             f"{person['first_name']} {person['last_name']}", person['document_number'],
+             person['package_name'], person['start_date'],
+             VALUE_LABELS.get(person['status'], person['status']),
+             f"{person['completed_stages']}/{person['total_stages']}")
+            for person in passengers
+        ], (4, 7, 23, 17, 31, 10, 13, 7),
+        (3, 5, 9, 9, 11, 8, 8, 5), right_align=(7,)
+    )
 
 
 def display_passengers_table(passengers):
@@ -311,18 +326,14 @@ def display_passengers_table(passengers):
     if not passengers:
         print('No hay pasajeros registrados.')
         return
-    header = f"{'ID':<4} | {'Nombre':<22} | {'Apellido':<22} | {'Documento / RUT':<18}"
-    print('-' * len(header))
-    print(header)
-    print('-' * len(header))
-    for p in passengers:
-        print(
-            f"{p['reservation_passenger_id']:<4} | "
-            f"{str(p['first_name'])[:22]:<22} | "
-            f"{str(p['last_name'])[:22]:<22} | "
-            f"{str(p['document_number'])[:18]:<18}"
-        )
-    print('-' * len(header))
+    print_wrapped_table(
+        ('ID', 'Nombre', 'Apellido', 'Documento / RUT'),
+        [
+            (person['reservation_passenger_id'], person['first_name'],
+             person['last_name'], person['document_number'])
+            for person in passengers
+        ], (4, 22, 22, 20), (3, 9, 9, 12)
+    )
 
 
 def display_reservation_itinerary_table(itinerary):
@@ -330,49 +341,46 @@ def display_reservation_itinerary_table(itinerary):
     if not itinerary:
         print('No hay etapas registradas.')
         return
-    header = f"{'Orden':<5} | {'Destino':<26} | {'Transporte':<20} | {'Costo Acordado':>14}"
-    print('-' * len(header))
-    print(header)
-    print('-' * len(header))
-    for stage in itinerary:
-        dest = str(stage.get('destination_name', ''))[:26]
-        trans = VALUE_LABELS.get(stage.get('transport_name'), stage.get('transport_name', ''))[:20]
-        print(
-            f"{stage['visit_order']:<5} | "
-            f"{dest:<26} | "
-            f"{trans:<20} | "
-            f"{_format_money(stage['agreed_cost']):>14}"
-        )
-    print('-' * len(header))
+    print_wrapped_table(
+        ('Orden', 'Destino', 'Transporte', 'Costo Acordado'),
+        [
+            (stage['visit_order'], stage.get('destination_name', ''),
+             VALUE_LABELS.get(stage.get('transport_name'), stage.get('transport_name', '')),
+             _format_money(stage['agreed_cost']))
+            for stage in itinerary
+        ], (5, 33, 25, 15), (4, 12, 12, 11), right_align=(3,)
+    )
 
 
-def display_progress_table(progress_rows):
-    print('\nSEGUIMIENTO POR PASAJERO Y ETAPA')
+def display_progress_table(progress_rows, show_passenger=True):
+    title = 'SEGUIMIENTO POR PASAJERO Y ETAPA' if show_passenger else 'ETAPAS DE SEGUIMIENTO'
+    print(f'\n{title}')
     if not progress_rows:
         print('No hay registros de seguimiento.')
         return
-    header = (
-        f"{'ID':<4} | {'Pasajero':<24} | {'Etapa':<22} | "
-        f"{'Estado':<13} | {'Inicio':<10} | {'Término':<10}"
-    )
-    print('-' * len(header))
-    print(header)
-    print('-' * len(header))
-    for row in progress_rows:
-        full_name = f"{row.get('first_name', '')} {row.get('last_name', '')}".strip()[:24]
-        stage_label = f"{row.get('visit_order', '')}. {row.get('destination_name', '')}"[:22]
-        status = VALUE_LABELS.get(row.get('trip_status'), row.get('trip_status', ''))
-        started = str(row.get('started_at') or '-')[:10]
-        completed = str(row.get('completed_at') or '-')[:10]
-        print(
-            f"{row['progress_id']:<4} | "
-            f"{full_name:<24} | "
-            f"{stage_label:<22} | "
-            f"{status:<13} | "
-            f"{started:<10} | "
-            f"{completed:<10}"
+    if show_passenger:
+        print_wrapped_table(
+            ('ID', 'Pasajero', 'Etapa', 'Estado', 'Inicio', 'Término'),
+            [
+                (row['progress_id'],
+                 f"{row.get('first_name', '')} {row.get('last_name', '')}".strip(),
+                 f"{row.get('visit_order', '')}. {row.get('destination_name', '')}",
+                 VALUE_LABELS.get(row.get('trip_status'), row.get('trip_status', '')),
+                 row.get('started_at') or '-', row.get('completed_at') or '-')
+                for row in progress_rows
+            ], (4, 24, 27, 13, 19, 19), (3, 10, 12, 9, 10, 10)
         )
-    print('-' * len(header))
+    else:
+        print_wrapped_table(
+            ('ID', 'Etapa', 'Estado', 'Inicio', 'Término'),
+            [
+                (row['progress_id'],
+                 f"{row.get('visit_order', '')}. {row.get('destination_name', '')}",
+                 VALUE_LABELS.get(row.get('trip_status'), row.get('trip_status', '')),
+                 row.get('started_at') or '-', row.get('completed_at') or '-')
+                for row in progress_rows
+            ], (4, 31, 13, 19, 19), (3, 12, 9, 10, 10)
+        )
 
 
 def display_reservation_details(data):
@@ -398,13 +406,7 @@ def display_progress_history(data, detailed=False):
     if not data['events']:
         print('\nTodavía no hay registros históricos para esta etapa.')
         return
-    if detailed:
-        header = f"{'#':<3} | {'Fecha y Hora':<19} | {'Transición':<28} | {'Responsable':<20} | {'Observación':<25}"
-    else:
-        header = f"{'#':<3} | {'Fecha y Hora':<19} | {'Transición':<28}"
-    print('\n' + '-' * len(header))
-    print(header)
-    print('-' * len(header))
+    events = []
     for number, event in enumerate(data['events'], start=1):
         current = VALUE_LABELS.get(event['new_status'], event['new_status'])
         previous = event['previous_status']
@@ -413,9 +415,18 @@ def display_progress_history(data, detailed=False):
         if detailed:
             first = event.get('responsible_first_name')
             last = event.get('responsible_last_name')
-            responsible = f'{first} {last}'[:20] if first else 'Sistema'
-            notes = str(event.get('notes') or '-')[:25]
-            print(f"{number:<3} | {timestamp:<19} | {action[:28]:<28} | {responsible:<20} | {notes:<25}")
+            responsible = f"{first} {last or ''}".strip() if first else 'Sistema'
+            events.append((number, timestamp, action, responsible, event.get('notes') or '-'))
         else:
-            print(f"{number:<3} | {timestamp:<19} | {action[:28]:<28}")
-    print('-' * len(header))
+            events.append((number, timestamp, action))
+    print('\nCAMBIOS REGISTRADOS')
+    if detailed:
+        print_wrapped_table(
+            ('#', 'Fecha y hora', 'Transición', 'Responsable', 'Observación'),
+            events, (3, 19, 28, 18, 35), (3, 16, 15, 10, 15)
+        )
+    else:
+        print_wrapped_table(
+            ('#', 'Fecha y hora', 'Transición'),
+            events, (3, 19, 33), (3, 16, 15)
+        )

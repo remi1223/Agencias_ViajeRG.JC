@@ -45,6 +45,6 @@ class PassengerDAO(BaseDAO):
             GROUP BY rp.reservation_passenger_id, rp.reservation_id,
                 rp.first_name, rp.last_name, rp.document_number,
                 p.package_id, p.name, d.departure_id, d.start_date, r.status
-            ORDER BY d.start_date, p.name, rp.reservation_passenger_id
+            ORDER BY rp.reservation_passenger_id ASC
         '''
         return db.all(statement, tuple(params))

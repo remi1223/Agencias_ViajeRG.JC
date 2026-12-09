@@ -4,7 +4,7 @@ import re
 import secrets
 from dataclasses import asdict
 
-from complementos.validation import validate_email, validate_password, validate_text
+from complementos.validation import MAX_PERSON_NAME_LENGTH, validate_email, validate_password, validate_text
 from dominio.user import User
 from persistencia.connection import session
 from persistencia.user_dao import UserDAO
@@ -23,8 +23,8 @@ def hash_password(password):
 
 
 def register_user(first_name, last_name, email, password, role='customer', bootstrap=False):
-    first_name = validate_text(first_name, 'Nombre', 80, kind='person')
-    last_name = validate_text(last_name, 'Apellido', 80, kind='person')
+    first_name = validate_text(first_name, 'Nombre', MAX_PERSON_NAME_LENGTH, kind='person')
+    last_name = validate_text(last_name, 'Apellido', MAX_PERSON_NAME_LENGTH, kind='person')
     email = validate_email(email)
     if role not in ROLES_VALIDOS:
         raise ValueError('Rol no válido.')

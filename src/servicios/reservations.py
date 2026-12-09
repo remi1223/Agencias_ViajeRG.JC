@@ -2,10 +2,12 @@ from datetime import date
 from decimal import Decimal
 
 from complementos.validation import (
+    MAX_PERSON_NAME_LENGTH,
     MAX_AMOUNT,
     MAX_PASSENGERS,
     MAX_DESCRIPTION_LENGTH,
     validate_document,
+    validate_passenger_document,
     validate_identifier,
     validate_query_date_range,
     validate_text,
@@ -33,7 +35,7 @@ class ReservationService:
     def __init__(self, payment_validator=None):
         self.payment_validator = payment_validator or PaymentValidator()
 
-    def book(self, usuario, departure_id, passengers, payment_reference):
+    def book(self, usuario, departure_id, passengers, payment_confirmed):
         customer = require_customer(usuario)
         departure_id = positive_integer(departure_id, 'Salida')
         if not isinstance(passengers, (list, tuple)) or not passengers:
@@ -43,17 +45,18 @@ class ReservationService:
         seen = set()
         travelers = []
         for passenger in passengers:
-            if not isinstance(passenger, (list, tuple)) or len(passenger) != 3:
+            if not isinstance(passenger, (list, tuple)) or len(passenger) not in (3, 4):
                 raise ValueError('Cada pasajero necesita nombre, apellido y documento.')
-            first = validate_text(passenger[0], 'Nombre del pasajero', 80, kind='person')
-            last = validate_text(passenger[1], 'Apellido del pasajero', 80, kind='person')
-            document = validate_document(passenger[2])
+            first = validate_text(passenger[0], 'Nombre del pasajero', MAX_PERSON_NAME_LENGTH, kind='person')
+            last = validate_text(passenger[1], 'Apellido del pasajero', MAX_PERSON_NAME_LENGTH, kind='person')
+            document = (validate_passenger_document(passenger[2], passenger[3])
+                        if len(passenger) == 4 else validate_document(passenger[2]))
             if document in seen:
                 raise ValueError('Los documentos no pueden repetirse en la misma reserva.')
             seen.add(document)
             travelers.append(ReservationPassenger(0, 0, first, last, document))
-        if not self.payment_validator.verify(payment_reference):
-            raise ValueError('Pago rechazado. El modo de demostración acepta DEMO-OK y no cobra dinero.')
+        if not self.payment_validator.verify(payment_confirmed):
+            raise ValueError('Debe confirmar el pago para registrar la reserva.')
         with session(write=True) as db:
             dep = DepartureDAO.get_model(departure_id, db)
             detail = DepartureDAO.get_booking_details(db, departure_id)
@@ -164,6 +167,19 @@ class ReservationService:
                     'total_stages': total,
                 })
             return report
+
+    def list_customer_tracking_changes(self, usuario, reservation_id=None):
+        customer = require_customer(usuario)
+        if reservation_id is not None:
+            reservation_id = validate_identifier(reservation_id, 'Reserva')
+        with session() as db:
+            if reservation_id is not None:
+                reservation = ReservationDAO.get_model(reservation_id, db)
+                if reservation is None or reservation.user_id != customer['user_id']:
+                    raise PermissionError('No puede consultar el seguimiento de esta reserva.')
+            return ProgressHistoryDAO.list_customer_changes(
+                db, customer['user_id'], reservation_id,
+            )
 
     def get_details(self, usuario, reservation_id):
         user = require_session(usuario)

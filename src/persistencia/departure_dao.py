@@ -1,3 +1,5 @@
+from datetime import date
+
 from dominio import PackageDeparture
 from persistencia.base_dao import BaseDAO
 
@@ -15,9 +17,11 @@ class DepartureDAO(BaseDAO):
             ts.name AS trip_status,p.is_active FROM package_departures dep
             JOIN packages p ON p.package_id=dep.package_id
             JOIN trip_status ts ON ts.trip_status_id=dep.trip_status_id'''
+        parameters = ()
         if available_only:
-            statement += " WHERE p.is_active=1 AND dep.available_slots>0 AND ts.name='Planned'"
-        return db.all(statement + ' ORDER BY dep.start_date,dep.departure_id')
+            statement += " WHERE p.is_active=1 AND dep.available_slots>0 AND ts.name='Planned' AND dep.start_date>=?"
+            parameters = (date.today().isoformat(),)
+        return db.all(statement + ' ORDER BY dep.departure_id ASC', parameters)
 
     @classmethod
     def get_booking_details(cls, db, departure_id):

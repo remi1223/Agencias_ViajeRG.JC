@@ -14,7 +14,7 @@ class CatalogService:
     def list_countries(self):
         with session() as db:
             countries = CountryDAO.list_models(db)
-            return [{'country_id': country.country_id, 'name': country.name} for country in sorted(countries, key=lambda item: item.name)]
+            return [{'country_id': country.country_id, 'name': country.name} for country in sorted(countries, key=lambda item: item.country_id)]
 
     def add_country(self, admin, name):
         require_admin(admin)
